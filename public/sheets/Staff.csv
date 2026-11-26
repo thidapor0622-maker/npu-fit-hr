@@ -1,5 +1,5 @@
 ﻿divisionSlug,name,position,isHead,img,email,phone,location,calendarName
-dept-admin,ผศ.วีรธรรม ไชยยงค์,รองคณบดีคณะเทคโนโลยีอุตสาหกรรม,TRUE,img/รอง1.png,boonlert@npu.ac.th,042-XXX-XXXX ต่อ 101,สำนักงานคณบดี,ผศ.วีรธรรม ไชยยงค์
+dept-admin,ผศ.วีรธรรม ไชยยงค์,รองคณบดีฝ่ายบริหาร,TRUE,/img/รอง1.png,weeratham@npu.ac.th,042-XXX-XXXX ต่อ 101,สำนักงานคณบดี,ผศ.วีรธรรม ไชยยงค์
 dept-admin,นายสุวัฒน์ วงค์ตาผา,เจ้าหน้าที่บริหารงานทั่วไป,FALSE,img/นายสุวัฒน์ วงค์ตาผา.jpg,suwat@npu.ac.th,042-XXX-XXXX,สำนักงานคณบดี,นายสุวัฒน์ วงค์ตาผา
 dept-admin,นางสุนันทา เอ๊ฟวา,บุคลากร,FALSE,img/สุนันทา เอ๊ฟวา.jpg,sunanta@npu.ac.th,042-711-000,สำนักงานคณบดี,นางสุนันทา เอ๊ฟวา
 dept-admin,นางสาววนิดา ไชยวรรณ,บุคลากร,FALSE,img/วนิดา ไชยวรรณ.jpg,wanida@npu.ac.th,042-711-000,สำนักงานคณบดี,นางสาววนิดา ไชยวรรณ

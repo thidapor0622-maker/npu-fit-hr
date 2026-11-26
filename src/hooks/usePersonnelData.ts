@@ -236,6 +236,23 @@ export function applyOverridesToPersonnel(list: Personnel[], overrides: Record<s
     }
 
     if (ov) {
+      // Guard against Weeratham and Boonlert cross-matching
+      if (p.name && p.name.includes('วีรธรรม')) {
+        const ovStr = ((ov.nameTh || ov.name || '') + ' ' + (ov.email || '')).toLowerCase();
+        if (ovStr.includes('บุญเลิศ') || ovStr.includes('boonlert')) {
+          ov = null;
+          matchedKey = null;
+        }
+      } else if (p.name && p.name.includes('บุญเลิศ')) {
+        const ovStr = ((ov.nameTh || ov.name || '') + ' ' + (ov.email || '')).toLowerCase();
+        if (ovStr.includes('วีรธรรม') || ovStr.includes('weeratham')) {
+          ov = null;
+          matchedKey = null;
+        }
+      }
+    }
+
+    if (ov) {
       markConsumed(ov, matchedKey || undefined);
     }
 
@@ -596,15 +613,38 @@ export function usePersonnelData() {
               if (!staffByDiv[divSlug]) staffByDiv[divSlug] = [];
               const edu = r.education ? String(r.education).split('|').map((s: string) => s.trim()).filter(Boolean) : [];
               const sk = r.skills ? String(r.skills).split('|').map((s: string) => s.trim()).filter(Boolean) : [];
+              let rawName = String(r.name || r.nameTh || '').trim();
+              let rawEmail = String(r.email || '').trim();
+              let rawPos = String(r.position || '').trim();
+              let rawImg = String(r.img || r.imageUrl || '').trim();
+
+              if (rawName.includes('วีรธรรม')) {
+                rawName = rawName.replace(/v+$/i, '').trim();
+                if (rawEmail.toLowerCase().includes('boonlert')) {
+                  rawEmail = 'weeratham@npu.ac.th';
+                }
+                if (!rawImg || rawImg.includes('คณบดี') || rawImg.includes('placeholder')) {
+                  rawImg = '/img/รอง1.png';
+                }
+                if (!rawPos || rawPos.includes('คณะเทคโนโลยีอุตสาหกรรม')) {
+                  rawPos = 'รองคณบดีฝ่ายบริหาร';
+                }
+              }
+
+              if (rawImg && !rawImg.startsWith('/') && !rawImg.startsWith('http')) {
+                rawImg = `/${rawImg}`;
+              }
+              if (!rawImg) rawImg = '/img/avatar-placeholder.svg';
+
               staffByDiv[divSlug].push({
-                name: String(r.name || r.nameTh || ''),
-                nameEn: String(r.calendarName || r.nameEn || r.name || ''),
-                position: String(r.position || ''),
-                img: String(r.img || r.imageUrl || '/img/avatar-placeholder.svg'),
-                email: String(r.email || ''),
+                name: rawName,
+                nameEn: String(r.calendarName || r.nameEn || rawName || ''),
+                position: rawPos || 'เจ้าหน้าที่บริหารงานทั่วไป',
+                img: rawImg,
+                email: rawEmail,
                 phone: String(r.phone || ''),
                 location: String(r.location || r.room || ''),
-                calendarName: String(r.calendarName || r.name || ''),
+                calendarName: String(r.calendarName || rawName || ''),
                 calendarUrl: String(r.calendarUrl || ''),
                 researchInterests: String(r.researchInterests || r.interest || ''),
                 education: edu,

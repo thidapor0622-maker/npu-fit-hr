@@ -93,7 +93,7 @@ export default function ProfileModal({
             {/* Names & Department */}
             <div className="flex-grow text-center sm:text-left space-y-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-[11px] font-bold">
-                <i className="fa-solid fa-graduation-cap"></i> บุคลากรประจำสาขาวิชา
+                <i className={`fa-solid ${deptSlug?.startsWith('dept-') ? 'fa-briefcase' : 'fa-graduation-cap'}`}></i> {deptSlug?.startsWith('dept-') ? 'บุคลากรฝ่ายสนับสนุน' : 'บุคลากรประจำสาขาวิชา'}
               </span>
 
               <h3 className="text-xl sm:text-2xl font-bold text-slate-900 font-heading leading-tight">
@@ -203,10 +203,10 @@ export default function ProfileModal({
                   onDelete(person);
                 }}
                 className="w-full sm:w-auto bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs px-3.5 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 border border-red-200"
-                title="ลบอาจารย์ท่านนี้ออกจากสาขาวิชา"
+                title={deptSlug?.startsWith('dept-') ? 'ลบข้อมูลบุคลากรท่านนี้' : 'ลบอาจารย์ท่านนี้ออกจากสาขาวิชา'}
               >
                 <i className="fa-solid fa-trash-can text-red-600"></i>
-                <span>ลบข้อมูลอาจารย์</span>
+                <span>{deptSlug?.startsWith('dept-') ? 'ลบข้อมูลบุคลากร' : 'ลบข้อมูลอาจารย์'}</span>
               </button>
             )}
 
@@ -220,7 +220,7 @@ export default function ProfileModal({
                 className="w-full sm:w-auto bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 border border-amber-300 shadow-sm"
               >
                 <i className="fa-solid fa-pen-to-square text-amber-600"></i>
-                <span>แก้ไขข้อมูลอาจารย์</span>
+                <span>{deptSlug?.startsWith('dept-') ? 'แก้ไขข้อมูลบุคลากร' : 'แก้ไขข้อมูลอาจารย์'}</span>
               </button>
             )}
 

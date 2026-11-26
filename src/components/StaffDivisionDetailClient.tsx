@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { StaffDivision, STAFF_DIVISIONS_DATA } from '@/data/staff-divisions';
 import { Personnel } from '@/data/departments';
 import { usePersonnelData } from '@/hooks/usePersonnelData';
+import { isSamePersonnel, getResearchInterests } from '@/lib/personnelHelper';
 import PersonnelCard from '@/components/PersonnelCard';
 import CalendarModal from '@/components/CalendarModal';
 import ProfileModal from '@/components/ProfileModal';
@@ -46,17 +47,62 @@ export default function StaffDivisionDetailClient({
   const [calendarModalName, setCalendarModalName] = useState<string | null>(null);
   const [selectedProfile, setSelectedProfile] = useState<Personnel | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+
+  // Auth State
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [userEmail, setUserEmail] = useState('');
   const [currentUser, setCurrentUser] = useState<{ email?: string; user?: string; name?: string } | null>(() => {
     return getLoggedInUserInfo();
   });
 
+  // Edit / Add Modal State
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingPerson, setEditingPerson] = useState<Personnel | null>(null);
+  const [formData, setFormData] = useState({
+    nameTh: '',
+    nameEn: '',
+    position: 'เจ้าหน้าที่บริหารงานทั่วไป',
+    isHead: false,
+    email: '',
+    phone: '',
+    location: '',
+    imageUrl: '',
+    calendarUrl: '',
+    researchInterests: '',
+    education: '',
+    skills: '',
+  });
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState({ text: '', ok: true });
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const u = getLoggedInUserInfo();
-      if (u) setCurrentUser(u);
+      const admin = localStorage.getItem('hr_admin_session') === 'true';
+      setIsAdmin(admin);
+      const userStr = localStorage.getItem('hr_user_session');
+      if (userStr) {
+        try {
+          if (userStr.startsWith('{')) {
+            const u = JSON.parse(userStr);
+            setCurrentUser(u);
+            setUserEmail((u.email || '').toLowerCase().trim());
+          } else {
+            const clean = userStr.replace(/^"|"$/g, '').trim();
+            const u = { user: clean, email: clean.includes('@') ? clean : `${clean}@npu.ac.th`, name: clean };
+            setCurrentUser(u);
+            setUserEmail((u.email || '').toLowerCase().trim());
+          }
+        } catch {
+          const clean = userStr.replace(/^"|"$/g, '').trim();
+          const u = { user: clean, email: clean.includes('@') ? clean : `${clean}@npu.ac.th`, name: clean };
+          setCurrentUser(u);
+          setUserEmail((u.email || '').toLowerCase().trim());
+        }
+      }
     }
   }, []);
 
+  // Smooth scroll to logged in user's card so they immediately see their card highlighted
   useEffect(() => {
     if (currentUser) {
       const timer = setTimeout(() => {
@@ -74,7 +120,14 @@ export default function StaffDivisionDetailClient({
 
   const isCurrentUserPerson = (p: Personnel | null): boolean => {
     if (!p) return false;
-    const info = currentUser || getLoggedInUserInfo();
+    let info = currentUser || getLoggedInUserInfo();
+    if (!info && typeof window !== 'undefined') {
+      const raw = localStorage.getItem('hr_user_session');
+      if (raw) {
+        const clean = raw.replace(/^"|"$/g, '').trim();
+        info = { user: clean, email: clean.includes('@') ? clean : `${clean}@npu.ac.th`, name: clean };
+      }
+    }
     if (!info) return false;
 
     const curEmail = (info.email || '').toLowerCase().trim();
@@ -82,19 +135,25 @@ export default function StaffDivisionDetailClient({
     const curName = (info.name || '').toLowerCase().trim();
 
     const pEmail = String(p.email || '').toLowerCase().trim();
-    const pName = String(p.name || '').toLowerCase().trim();
-    const pCalName = String(p.calendarName || '').toLowerCase().trim();
+    const pName = String(p.name || '').trim();
+    const pCalName = String(p.calendarName || p.nameEn || '').trim();
+    const pFull = `${pEmail} ${pName} ${pCalName}`.toLowerCase();
 
-    if (curEmail && pEmail && curEmail === pEmail) return true;
-    if (curEmail && pEmail && curEmail.split('@')[0] === pEmail.split('@')[0]) return true;
-    if (curUser && pEmail && (pEmail === `${curUser}@npu.ac.th` || pEmail.startsWith(`${curUser}@`))) return true;
-    if (curUser && (pName.includes(curUser) || pCalName.includes(curUser))) return true;
+    // 1. Direct email matching
+    if (curEmail && pEmail && (curEmail === pEmail || curEmail.split('@')[0] === pEmail.split('@')[0])) return true;
 
+    // 2. Username matching (e.g. 'suwat', 'sunanta')
+    if (curUser && curUser.length >= 3) {
+      if (pEmail && (pEmail === `${curUser}@npu.ac.th` || pEmail.startsWith(`${curUser}@`))) return true;
+      if (pFull.includes(curUser)) return true;
+    }
+
+    // 3. Name matching
     if (curName) {
-      const cleanCur = curName.replace(/^(ผศ\.|รศ\.|ศ\.|ดร\.|นาย|นาง|นางสาว|อาจารย์)\s*/g, '').trim();
-      const cleanP = pName.replace(/^(ผศ\.|รศ\.|ศ\.|ดร\.|นาย|นาง|นางสาว|อาจารย์)\s*/g, '').trim();
+      const cleanCur = curName.replace(/^(ผศ\.|รศ\.|ศ\.|ดร\.|นาย|นาง|นางสาว|อาจารย์)\s*/g, '').trim().toLowerCase();
+      const cleanP = pName.replace(/^(ผศ\.|รศ\.|ศ\.|ดร\.|นาย|นาง|นางสาว|อาจารย์)\s*/g, '').trim().toLowerCase();
       if (cleanCur && cleanP && (cleanP.includes(cleanCur) || cleanCur.includes(cleanP))) return true;
-      if (isSamePersonnel(p, { name: info.name, email: info.email })) return true;
+      if (isSamePersonnel(p, { name: curName, email: curEmail })) return true;
     }
 
     return false;
@@ -115,14 +174,240 @@ export default function StaffDivisionDetailClient({
   };
 
   const isHeadVisible = division.head ? isPersonMatch(division.head) : false;
-  const matchedMembers = division.members.filter(isPersonMatch);
-  const isMembersVisible = matchedMembers.length > 0;
+
+  // Filter out head from members (using both reference and identity) to ensure head NEVER appears in members
+  const safeMembers = (division.members || []).filter((p) => {
+    if (!division.head) return true;
+    if (p === division.head) return false;
+    if (isSamePersonnel(p, division.head)) return false;
+    return true;
+  });
+
+  const matchedMembers = safeMembers.filter(isPersonMatch);
+
+  // Deduplicate matched members by identity to ensure 100% unique cards
+  const uniqueMatchedMembers = matchedMembers.filter((person, index, arr) => {
+    return arr.findIndex((item) => isSamePersonnel(item, person)) === index;
+  });
+
+  const isMembersVisible = uniqueMatchedMembers.length > 0;
   const hasResults = isHeadVisible || isMembersVisible;
+
+  // ─── Modal Openers ───
+  const openAddStaff = () => {
+    setEditingPerson(null);
+    setFormData({
+      nameTh: '',
+      nameEn: '',
+      position: 'เจ้าหน้าที่บริหารงานทั่วไป',
+      isHead: false,
+      email: '',
+      phone: '042-503-777',
+      location: division.title,
+      imageUrl: '/img/avatar-placeholder.svg',
+      calendarUrl: '',
+      researchInterests: '',
+      education: '',
+      skills: '',
+    });
+    setSaveMsg({ text: '', ok: true });
+    setShowEditModal(true);
+  };
+
+  const openEditStaff = (p: Personnel) => {
+    setEditingPerson(p);
+    const isHead = (division.head && isSamePersonnel(division.head, p)) || (p as any).isHead === true;
+    setFormData({
+      nameTh: p.name || '',
+      nameEn: (p as any).nameEn || p.calendarName || '',
+      position: p.position || 'เจ้าหน้าที่บริหารงานทั่วไป',
+      isHead: Boolean(isHead),
+      email: p.email || '',
+      phone: p.phone || '',
+      location: p.location || division.title,
+      imageUrl: p.img || '',
+      calendarUrl: (p as any).calendarUrl || '',
+      researchInterests: (p as any).researchInterests || getResearchInterests(p, division.slug) || '',
+      education: Array.isArray(p.education) ? p.education.join('\n') : (p.education || ''),
+      skills: Array.isArray(p.skills) ? p.skills.join('\n') : (p.skills || ''),
+    });
+    setSaveMsg({ text: '', ok: true });
+    setShowEditModal(true);
+  };
+
+  // ─── Save to Local Overrides & Google Sheets ───
+  const handleSaveStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setSaveMsg({ text: '', ok: true });
+
+    const emailTrimmed = formData.email.toLowerCase().trim();
+    const nameTrimmed = formData.nameTh.trim();
+    const key = emailTrimmed || (editingPerson ? ((editingPerson as any).id || (editingPerson.email ? editingPerson.email.toLowerCase().trim() : editingPerson.name.trim())) : (nameTrimmed || `staff-${Date.now()}`));
+
+    const payload = {
+      id: key,
+      divisionSlug: division.slug,
+      departmentSlug: division.slug,
+      department: division.title,
+      division: division.title,
+      nameTh: nameTrimmed,
+      name: nameTrimmed,
+      nameEn: formData.nameEn.trim(),
+      calendarName: formData.nameEn.trim() || nameTrimmed,
+      position: formData.position.trim(),
+      isHead: formData.isHead,
+      email: formData.email.trim(),
+      phone: formData.phone.trim(),
+      location: formData.location.trim(),
+      imageUrl: formData.imageUrl.trim() || '/img/avatar-placeholder.svg',
+      img: formData.imageUrl.trim() || '/img/avatar-placeholder.svg',
+      calendarUrl: formData.calendarUrl.trim(),
+      researchInterests: formData.researchInterests.trim(),
+      education: formData.education.split('\n').map((s) => s.trim()).filter(Boolean),
+      skills: formData.skills.split('\n').map((s) => s.trim()).filter(Boolean),
+      updatedAt: new Date().toISOString(),
+    };
+
+    // 1. Update localStorage overrides cleanly
+    if (typeof window !== 'undefined') {
+      let overrides: Record<string, any> = {};
+      try { overrides = JSON.parse(localStorage.getItem('hr_personnel_overrides') || '{}'); } catch {}
+
+      // If editing an existing person, remove old alias keys
+      if (editingPerson) {
+        Object.keys(overrides).forEach((k) => {
+          const item = overrides[k];
+          if (isSamePersonnel(editingPerson, item) || isSamePersonnel(editingPerson, { name: k, email: k })) {
+            delete overrides[k];
+          }
+        });
+      }
+
+      // Also remove any existing key that matches the new email or new name
+      Object.keys(overrides).forEach((k) => {
+        const item = overrides[k];
+        if (isSamePersonnel(payload, item) || isSamePersonnel(payload, { name: k, email: k })) {
+          delete overrides[k];
+        }
+      });
+
+      overrides[key] = payload;
+      localStorage.setItem('hr_personnel_overrides', JSON.stringify(overrides));
+      window.dispatchEvent(new Event('hr_personnel_updated'));
+    }
+
+    // 2. Sync to Google Apps Script Web App
+    const defaultApiUrl = 'https://script.google.com/macros/s/AKfycbwlkKm94MbwsFcL0s-KTqnEV3hIyEbo-1GSXd7tIQKM-uAW1lpKbfs4sSXimK-ZQaOCrQ/exec';
+    const scriptUrl = (typeof window !== 'undefined' && localStorage.getItem('hr_sheet_api_url')) || process.env.NEXT_PUBLIC_SHEET_API_URL || defaultApiUrl;
+
+    if (scriptUrl) {
+      try {
+        await fetch(scriptUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: editingPerson ? 'updateProfile' : 'savePersonnel',
+            sheet: 'Staff',
+            originalEmail: editingPerson?.email || '',
+            originalName: editingPerson?.name || '',
+            email: formData.email.trim(),
+            name: formData.nameTh.trim(),
+            nameTh: formData.nameTh.trim(),
+            nameEn: formData.nameEn.trim(),
+            divisionSlug: division.slug,
+            departmentSlug: division.slug,
+            department: division.title,
+            data: payload,
+          }),
+        });
+      } catch {}
+    }
+
+    setSaving(false);
+    setSaveMsg({ text: 'บันทึกข้อมูลสำเร็จ! ข้อมูลบุคลากรได้รับการอัปเดตเรียบร้อยแล้ว', ok: true });
+    setSelectedProfile(payload as any);
+
+    setTimeout(() => {
+      setShowEditModal(false);
+      setSaveMsg({ text: '', ok: true });
+    }, 1200);
+  };
+
+  // ─── Delete Staff ───
+  const handleDeleteStaff = async (personToDelete?: Personnel) => {
+    const target = personToDelete || editingPerson;
+    if (!target) return;
+    const displayName = target.name || (target as any).nameTh || 'บุคลากรท่านนี้';
+    if (!confirm(`คุณแน่ใจหรือไม่ว่าต้องการลบข้อมูลของ "${displayName}" ออกจากหน้ารายชื่อฝ่ายงาน?`)) {
+      return;
+    }
+
+    setSaving(true);
+    const delEmail = (target.email || '').toLowerCase().trim();
+    const delName = (target.name || '').trim();
+    const delId = ((target as any).id || '').trim();
+
+    if (typeof window !== 'undefined') {
+      let overrides: Record<string, any> = {};
+      try { overrides = JSON.parse(localStorage.getItem('hr_personnel_overrides') || '{}'); } catch {}
+
+      Object.keys(overrides).forEach((k) => {
+        const item = overrides[k];
+        if (isSamePersonnel(target, item) || isSamePersonnel(target, { name: k, email: k })) {
+          delete overrides[k];
+        }
+      });
+
+      const mainKey = delEmail || delId || delName || `del-${Date.now()}`;
+      overrides[mainKey] = { deleted: true, email: delEmail, nameTh: delName };
+      if (delEmail) overrides[delEmail] = { deleted: true };
+      if (delName) overrides[delName] = { deleted: true };
+
+      localStorage.setItem('hr_personnel_overrides', JSON.stringify(overrides));
+      window.dispatchEvent(new Event('hr_personnel_updated'));
+    }
+
+    const defaultApiUrl = 'https://script.google.com/macros/s/AKfycbwlkKm94MbwsFcL0s-KTqnEV3hIyEbo-1GSXd7tIQKM-uAW1lpKbfs4sSXimK-ZQaOCrQ/exec';
+    const scriptUrl = (typeof window !== 'undefined' && localStorage.getItem('hr_sheet_api_url')) || process.env.NEXT_PUBLIC_SHEET_API_URL || defaultApiUrl;
+    if (scriptUrl) {
+      try {
+        await fetch(scriptUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'deletePersonnel',
+            sheet: 'Staff',
+            email: delEmail,
+            name: delName,
+            originalEmail: delEmail,
+            originalName: delName,
+            divisionSlug: division.slug,
+            departmentSlug: division.slug,
+          }),
+        });
+      } catch {}
+    }
+
+    setSaving(false);
+    setSelectedProfile(null);
+    setShowEditModal(false);
+  };
+
+  const handleClearDuplicates = () => {
+    if (typeof window !== 'undefined') {
+      if (confirm('ต้องการล้างข้อมูลแคชที่ซ้ำในระบบ และรีเฟรชดึงข้อมูลล่าสุดจาก Google Sheet ใช่หรือไม่?')) {
+        localStorage.removeItem('hr_personnel_overrides');
+        window.dispatchEvent(new Event('hr_personnel_updated'));
+        window.location.reload();
+      }
+    }
+  };
 
   return (
     <div className="w-full flex-grow flex flex-col">
-      {/* Sub-header navigation */}
-      <div className="bg-slate-900 border-b border-slate-800 text-white py-2 px-4">
+      {/* Sub-header navigation with Admin Controls */}
+      <div className="bg-slate-900 border-b border-slate-800 text-white py-2.5 px-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
           <Link
             href="/staff"
@@ -132,45 +417,69 @@ export default function StaffDivisionDetailClient({
             <span>กลับหน้าฝ่ายงานบุคลากร</span>
           </Link>
 
-          {/* Division switcher dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setDropdownOpen(!dropdownOpen)}
-              className="bg-white/10 hover:bg-white/20 border border-white/20 text-white px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition shadow-sm"
-            >
-              <i className="fa-solid fa-briefcase text-sky-400"></i>
-              <span className="hidden sm:inline">เปลี่ยนฝ่ายงาน</span>
-              <i
-                className={`fa-solid fa-chevron-down text-[10px] transition-transform ${
-                  dropdownOpen ? 'rotate-180' : ''
-                }`}
-              ></i>
-            </button>
-
-            {dropdownOpen && (
-              <div
-                className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 z-50 text-slate-700 text-xs"
-                onClick={() => setDropdownOpen(false)}
-              >
-                <div className="px-4 py-2 border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  ฝ่ายงานทั้งหมด
-                </div>
-                {(liveDivisions.length > 0 ? liveDivisions : STAFF_DIVISIONS_DATA).map((d) => (
-                  <Link
-                    key={d.slug}
-                    href={`/staff/${d.slug}`}
-                    className={`flex items-center gap-2 px-4 py-2.5 hover:bg-sky-50 transition ${
-                      d.slug === division.slug
-                        ? 'bg-sky-50 text-sky-900 font-bold border-l-4 border-sky-600'
-                        : 'text-slate-700'
-                    }`}
-                  >
-                    <i className={`${d.icon} w-5 text-sky-600`}></i>
-                    <span className="truncate">{d.title}</span>
-                  </Link>
-                ))}
-              </div>
+          <div className="flex items-center gap-2.5">
+            {/* Admin Controls */}
+            {isAdmin && (
+              <>
+                <button
+                  onClick={handleClearDuplicates}
+                  className="bg-amber-600/30 hover:bg-amber-600 text-amber-200 hover:text-white border border-amber-400/30 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition shadow-sm"
+                  title="ล้างข้อมูลที่ซ้ำและดึงข้อมูลล่าสุดจาก Google Sheets"
+                >
+                  <i className="fa-solid fa-arrows-rotate text-xs"></i>
+                  <span>ล้างรายชื่อซ้ำ/รีเฟรช</span>
+                </button>
+                <button
+                  onClick={openAddStaff}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 transition shadow-sm"
+                  title="เพิ่มบุคลากรประจำฝ่ายงานนี้ (เฉพาะผู้ดูแลระบบ)"
+                >
+                  <i className="fa-solid fa-user-plus text-xs"></i>
+                  <span>เพิ่มบุคลากรในฝ่ายนี้</span>
+                </button>
+              </>
             )}
+
+            {/* Division switcher dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setDropdownOpen(!dropdownOpen)}
+                className="bg-white/10 hover:bg-white/20 border border-white/20 text-white px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition shadow-sm"
+              >
+                <i className="fa-solid fa-briefcase text-sky-400"></i>
+                <span className="hidden sm:inline">เปลี่ยนฝ่ายงาน</span>
+                <i
+                  className={`fa-solid fa-chevron-down text-[10px] transition-transform ${
+                    dropdownOpen ? 'rotate-180' : ''
+                  }`}
+                ></i>
+              </button>
+
+              {dropdownOpen && (
+                <div
+                  className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 z-50 text-slate-700 text-xs"
+                  onClick={() => setDropdownOpen(false)}
+                >
+                  <div className="px-4 py-2 border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    ฝ่ายงานทั้งหมด
+                  </div>
+                  {(liveDivisions.length > 0 ? liveDivisions : STAFF_DIVISIONS_DATA).map((d) => (
+                    <Link
+                      key={d.slug}
+                      href={`/staff/${d.slug}`}
+                      className={`flex items-center gap-2 px-4 py-2.5 hover:bg-sky-50 transition ${
+                        d.slug === division.slug
+                          ? 'bg-sky-50 text-sky-900 font-bold border-l-4 border-sky-600'
+                          : 'text-slate-700'
+                      }`}
+                    >
+                      <i className={`${d.icon} w-5 text-sky-600`}></i>
+                      <span className="truncate">{d.title}</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -238,12 +547,22 @@ export default function StaffDivisionDetailClient({
                 ไม่พบข้อมูลบุคลากรที่ค้นหา
               </h3>
               <p className="text-xs text-slate-500 mt-1">กรุณาตรวจสอบคำสะกดใหม่อีกครั้ง</p>
-              <button
-                onClick={() => setSearchTerm('')}
-                className="mt-4 px-4 py-2 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded-xl text-xs font-semibold border border-sky-200 transition-colors"
-              >
-                ล้างการค้นหา
-              </button>
+              <div className="flex justify-center gap-2 mt-4">
+                <button
+                  onClick={() => setSearchTerm('')}
+                  className="px-4 py-2 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded-xl text-xs font-semibold border border-sky-200 transition-colors"
+                >
+                  ล้างการค้นหา
+                </button>
+                {isAdmin && (
+                  <button
+                    onClick={openAddStaff}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
+                  >
+                    + เพิ่มบุคลากรใหม่
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         ) : (
@@ -272,7 +591,7 @@ export default function StaffDivisionDetailClient({
             )}
 
             {division.head &&
-              division.members.length > 0 &&
+              uniqueMatchedMembers.length > 0 &&
               isHeadVisible &&
               isMembersVisible && <hr className="border-sky-200/60 max-w-5xl mx-auto" />}
 
@@ -286,9 +605,9 @@ export default function StaffDivisionDetailClient({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 items-stretch justify-items-center max-w-6xl mx-auto">
-                  {matchedMembers.map((person, idx) => (
+                  {uniqueMatchedMembers.map((person, idx) => (
                     <PersonnelCard
-                      key={idx}
+                      key={person.email || person.name || idx}
                       person={person}
                       deptTitle={division.title}
                       deptSlug={division.slug}
@@ -313,6 +632,8 @@ export default function StaffDivisionDetailClient({
         deptSlug={division.slug}
         onClose={() => setSelectedProfile(null)}
         onOpenCalendar={(name) => setCalendarModalName(name)}
+        onEdit={(isAdmin || isCurrentUserPerson(selectedProfile)) ? (p) => openEditStaff(p) : undefined}
+        onDelete={isAdmin ? (p) => handleDeleteStaff(p) : undefined}
       />
 
       {/* Calendar Modal */}
@@ -321,6 +642,295 @@ export default function StaffDivisionDetailClient({
         officerName={calendarModalName || ''}
         onClose={() => setCalendarModalName(null)}
       />
+
+      {/* ─── In-Page Add / Edit Staff Modal ─── */}
+      {showEditModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
+          <div className="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+            {/* Modal Header */}
+            <div className="bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white px-5 py-4 flex items-center justify-between sticky top-0 z-10 flex-shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-300">
+                  <i className={`fa-solid ${editingPerson ? 'fa-pen-to-square text-sm' : 'fa-user-plus text-sm'}`} />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm sm:text-base text-white">
+                    {editingPerson ? 'แก้ไขข้อมูลบุคลากร' : 'เพิ่มบุคลากรใหม่'}
+                  </h3>
+                  <p className="text-[11px] text-sky-300 line-clamp-1">{division.title}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowEditModal(false)}
+                className="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-slate-300 hover:text-white transition"
+                title="ปิดหน้าต่าง"
+              >
+                <i className="fa-solid fa-xmark text-sm" />
+              </button>
+            </div>
+
+            {/* Modal Form */}
+            <form onSubmit={handleSaveStaff} className="flex flex-col flex-grow overflow-hidden">
+              <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-grow">
+                {/* Section 1: Basic Information */}
+                <div className="bg-slate-50/80 rounded-2xl p-3.5 border border-slate-200/80 space-y-3">
+                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-200 pb-1.5">
+                    <i className="fa-solid fa-id-card text-sky-600" /> ข้อมูลทั่วไป
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        ชื่อ-นามสกุล (ภาษาไทย) <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={formData.nameTh}
+                        onChange={(e) => setFormData({ ...formData, nameTh: e.target.value })}
+                        placeholder="นายสุวัฒน์ วงค์ตาผา"
+                        className="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        ชื่อ-นามสกุล (ภาษาอังกฤษ)
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.nameEn}
+                        onChange={(e) => setFormData({ ...formData, nameEn: e.target.value })}
+                        placeholder="Suwat Wongtapha"
+                        className="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        ตำแหน่ง <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={formData.position}
+                        onChange={(e) => setFormData({ ...formData, position: e.target.value })}
+                        placeholder="เจ้าหน้าที่บริหารงานทั่วไป / บุคลากร / นักวิชาการคอมพิวเตอร์"
+                        className="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white"
+                      />
+                    </div>
+                    <div className="md:col-span-2 bg-white rounded-xl p-2.5 border border-slate-200 flex items-center justify-between">
+                      <div>
+                        <span className="text-xs font-bold text-slate-800">ตั้งเป็นหัวหน้าฝ่ายงาน</span>
+                        <p className="text-[11px] text-slate-500">เลือกหากบุคลากรท่านนี้ดำรงตำแหน่งหัวหน้า{division.title}</p>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formData.isHead}
+                          onChange={(e) => setFormData({ ...formData, isHead: e.target.checked })}
+                          className="sr-only peer"
+                        />
+                        <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-600"></div>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 2: Contact Info */}
+                <div className="bg-slate-50/80 rounded-2xl p-3.5 border border-slate-200/80 space-y-3">
+                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-200 pb-1.5">
+                    <i className="fa-solid fa-address-book text-emerald-600" /> ข้อมูลติดต่อ & สถานที่
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        อีเมล (@npu.ac.th) <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={formData.email}
+                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                        placeholder="suwat@npu.ac.th"
+                        className="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">เบอร์โทรศัพท์ / ภายใน</label>
+                      <input
+                        type="text"
+                        value={formData.phone}
+                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                        placeholder="042-503-777 หรือ ต่อ 101"
+                        className="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-bold text-slate-700 mb-1">ห้องทำงาน / สถานที่ติดต่อ</label>
+                      <input
+                        type="text"
+                        value={formData.location}
+                        onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                        placeholder="สำนักงานคณบดี ชั้น 2 อาคารคณะเทคโนโลยีอุตสาหกรรม"
+                        className="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 3: Media & URLs */}
+                <div className="bg-slate-50/80 rounded-2xl p-3.5 border border-slate-200/80 space-y-3">
+                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-200 pb-1.5">
+                    <i className="fa-solid fa-image text-purple-600" /> รูปภาพ & ปฏิทิน
+                  </h4>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        URL รูปภาพประจำตัว (ลิงก์ตรง / Google Drive / หรือ /img/...)
+                      </label>
+                      <div className="flex gap-2 items-center">
+                        <input
+                          type="text"
+                          value={formData.imageUrl}
+                          onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                          placeholder="https://drive.google.com/... หรือ /img/นายสุวัฒน์ วงค์ตาผา.jpg"
+                          className="flex-grow border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white"
+                        />
+                        {formData.imageUrl && (
+                          <div className="w-8 h-8 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 flex-shrink-0">
+                            <img
+                              src={formData.imageUrl.includes('drive.google.com') ? `https://lh3.googleusercontent.com/d/${(formData.imageUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || formData.imageUrl.match(/id=([a-zA-Z0-9_-]+)/) || [])[1] || ''}` : formData.imageUrl}
+                              alt="preview"
+                              className="w-full h-full object-cover"
+                              onError={(e: any) => { (e.target as any).src = '/img/avatar-placeholder.svg'; }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-slate-500 mt-1">
+                        * รองรับลิงก์แชร์จาก Google Drive (ตั้งเป็น Anyone with link can view) หรือรูปภาพจากอินเทอร์เน็ต
+                      </p>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        ลิงก์ปฏิทิน Google Calendar (ถ้ามี)
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.calendarUrl}
+                        onChange={(e) => setFormData({ ...formData, calendarUrl: e.target.value })}
+                        placeholder="https://calendar.google.com/calendar/embed?src=..."
+                        className="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 4: Responsibilities, Education & Skills */}
+                <div className="bg-slate-50/80 rounded-2xl p-3.5 border border-slate-200/80 space-y-3">
+                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-200 pb-1.5">
+                    <i className="fa-solid fa-graduation-cap text-amber-600" /> งานที่รับผิดชอบ / ประวัติ / ทักษะ
+                  </h4>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        ความเชี่ยวชาญ / ภาระหน้าที่รับผิดชอบ
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={formData.researchInterests}
+                        onChange={(e) => setFormData({ ...formData, researchInterests: e.target.value })}
+                        placeholder="งานสารบรรณอิเล็กทรอนิกส์, การบริหารงานบุคคล, การจัดการเอกสารราชการ"
+                        className="w-full border border-slate-200 rounded-xl p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white resize-y"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          ประวัติการศึกษา (1 บรรทัดต่อ 1 วุฒิ)
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={formData.education}
+                          onChange={(e) => setFormData({ ...formData, education: e.target.value })}
+                          placeholder="บธ.บ. (การจัดการทั่วไป)&#10;ศศ.บ. (รัฐประศาสนศาสตร์)"
+                          className="w-full border border-slate-200 rounded-xl p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white resize-y font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          ทักษะและความเชี่ยวชาญ (1 บรรทัดต่อ 1 ทักษะ)
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={formData.skills}
+                          onChange={(e) => setFormData({ ...formData, skills: e.target.value })}
+                          placeholder="ระบบ E-Document&#10;Microsoft Office Automation&#10;การประสานงานราชการ"
+                          className="w-full border border-slate-200 rounded-xl p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white resize-y font-mono"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Save Feedback */}
+                {saveMsg.text && (
+                  <div
+                    className={`p-3 rounded-2xl text-xs font-bold flex items-center gap-2 ${
+                      saveMsg.ok ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'
+                    }`}
+                  >
+                    <i className={`fa-solid ${saveMsg.ok ? 'fa-circle-check text-emerald-600' : 'fa-circle-exclamation text-red-600'}`} />
+                    <span>{saveMsg.text}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer Actions */}
+              <div className="bg-slate-50 border-t border-slate-200 px-5 py-3.5 flex items-center justify-between gap-2 flex-shrink-0">
+                <div>
+                  {editingPerson && isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteStaff()}
+                      disabled={saving}
+                      className="px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-red-200 disabled:opacity-50"
+                    >
+                      <i className="fa-solid fa-trash-can" />
+                      <span className="hidden sm:inline">ลบข้อมูลนี้</span>
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowEditModal(false)}
+                    disabled={saving}
+                    className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-semibold transition"
+                  >
+                    ยกเลิก
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md hover:shadow-lg disabled:opacity-50"
+                  >
+                    {saving ? (
+                      <>
+                        <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+                        <span>กำลังบันทึก...</span>
+                      </>
+                    ) : (
+                      <>
+                        <i className="fa-solid fa-cloud-arrow-up text-xs" />
+                        <span>บันทึกข้อมูลบุคลากร</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

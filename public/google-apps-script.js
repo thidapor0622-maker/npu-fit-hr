@@ -109,6 +109,31 @@ function doPost(e) {
     let found = false;
     let updatedSheetName = "";
 
+    // 0. HANDLE DELETE
+    if (postData.action === 'deletePersonnel' || data.action === 'deletePersonnel') {
+      const sheetsToDelete = preferredSheet
+        ? [preferredSheet, ...["Staff", "Lecturers", "Executives"].filter(s => s !== preferredSheet)]
+        : ["Staff", "Lecturers", "Executives"];
+      for (let s = 0; s < sheetsToDelete.length; s++) {
+        const sheet = ss.getSheetByName(sheetsToDelete[s]);
+        if (!sheet) continue;
+        const values = sheet.getDataRange().getValues();
+        if (values.length <= 1) continue;
+        const headers = values[0].map(h => String(h).trim().toLowerCase());
+        const emailCol = headers.findIndex(h => h.includes("email") || h.includes("อีเมล"));
+        const nameCol = headers.findIndex(h => h === "name" || h.includes("ชื่อ"));
+        for (let rowIdx = 1; rowIdx < values.length; rowIdx++) {
+          const rowEmail = emailCol >= 0 ? String(values[rowIdx][emailCol]).toLowerCase().trim() : "";
+          const rowName = nameCol >= 0 ? String(values[rowIdx][nameCol]).trim() : "";
+          if ((targetEmail && rowEmail && rowEmail === targetEmail) || (targetName && rowName && (rowName === targetName || rowName.includes(targetName) || targetName.includes(rowName)))) {
+            sheet.deleteRow(rowIdx + 1);
+            return createResponse({ success: true, message: "ลบข้อมูลบุคลากรสำเร็จในชีต " + sheetsToDelete[s] });
+          }
+        }
+      }
+      return createResponse({ success: true, message: "ดำเนินการลบเรียบร้อย" });
+    }
+
     // 1. UPDATE EXISTING ROW
     for (let s = 0; s < sheetsToCheck.length; s++) {
       const sheet = ss.getSheetByName(sheetsToCheck[s]);
@@ -203,10 +228,12 @@ function doPost(e) {
 
     // 2. APPEND NEW ROW
     let targetSheetName = "Lecturers";
-    const dept = String(data.department || data.departmentSlug || postData.departmentSlug || "").toLowerCase();
-    if (dept.includes("ผู้บริหาร") || dept.includes("exec")) {
+    const dept = String(data.department || data.departmentSlug || postData.departmentSlug || data.divisionSlug || postData.divisionSlug || "").toLowerCase();
+    if (preferredSheet) {
+      targetSheetName = preferredSheet;
+    } else if (dept.includes("ผู้บริหาร") || dept.includes("exec")) {
       targetSheetName = "Executives";
-    } else if (dept.includes("สนับสนุน") || dept.includes("staff")) {
+    } else if (dept.includes("สนับสนุน") || dept.includes("staff") || dept.includes("dept-") || dept.includes("ฝ่าย") || dept.includes("admin")) {
       targetSheetName = "Staff";
     }
 

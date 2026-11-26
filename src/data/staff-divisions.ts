@@ -226,7 +226,8 @@ export const STAFF_DIVISIONS_DATA: StaffDivision[] = [
         "email": "weeratham@npu.ac.th",
         "phone": "042-XXX-XXXX ต่อ 101",
         "location": "สำนักงานคณบดี",
-        "calendarName": "ผศ.วีรธรรม ไชยยงค์"
+        "calendarName": "ผศ.วีรธรรม ไชยยงค์",
+        "isHead": true
       },
       {
         "name": "นายสุวัฒน์ วงค์ตาผา",
