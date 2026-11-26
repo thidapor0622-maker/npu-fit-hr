@@ -149,10 +149,13 @@ export default function StaffDivisionDetailClient({
   const division =
     liveDivisions.find((d) => d.slug === initialDivision.slug) || initialDivision;
 
-  // Guard dept-admin to guarantee Head is NEVER Dr. Boonlert
+  // Guard staff divisions to guarantee Head is NEVER Dr. Boonlert
   let currentHead = division.head;
-  if (division.slug === 'dept-admin') {
-    if (!currentHead || currentHead.name.includes('บุญเลิศ') || currentHead.email?.toLowerCase().includes('boonlert')) {
+  if (!currentHead || currentHead.name.includes('บุญเลิศ') || currentHead.email?.toLowerCase().includes('boonlert')) {
+    const defaultDiv = STAFF_DIVISIONS_DATA.find((d) => d.slug === division.slug);
+    if (defaultDiv && defaultDiv.head) {
+      currentHead = { ...defaultDiv.head };
+    } else if (division.slug === 'dept-admin') {
       currentHead = {
         name: 'ผศ.วีรธรรม ไชยยงค์',
         nameEn: 'Asst. Prof. Weeratham Chaiyong',
@@ -225,10 +228,11 @@ export default function StaffDivisionDetailClient({
   const isHeadVisible = currentHead ? isPersonMatch(currentHead) : false;
 
   // Filter out head from members (using both reference and identity) to ensure head NEVER appears in members
+  // Also guarantee Dr. Boonlert NEVER appears in staff divisions
   const safeMembers = (division.members || []).filter((p) => {
+    if (p.name.includes('บุญเลิศ') || p.email?.toLowerCase().includes('boonlert')) return false;
     if (division.slug === 'dept-admin') {
-      if (p.name.includes('บุญเลิศ') || p.email?.toLowerCase() === 'boonlert@npu.ac.th') return false;
-      if (p.name.includes('วีรธรรม') || p.email?.toLowerCase() === 'weeratham@npu.ac.th') return false;
+      if (p.name.includes('วีรธรรม') || p.email?.toLowerCase().includes('weeratham')) return false;
     }
     if (!currentHead) return true;
     if (p === currentHead) return false;
@@ -249,10 +253,15 @@ export default function StaffDivisionDetailClient({
   // ─── Modal Openers ───
   const openAddStaff = () => {
     setEditingPerson(null);
+    let defaultPos = 'เจ้าหน้าที่บริหารงานทั่วไป';
+    if (division.slug === 'dept-academic') defaultPos = 'เจ้าหน้าที่ฝ่ายวิชาการ';
+    else if (division.slug === 'dept-finance') defaultPos = 'เจ้าหน้าที่ฝ่ายวิจัยและประกันคุณภาพฯ';
+    else if (division.slug === 'dept-facility') defaultPos = 'เจ้าหน้าที่งานบริการและอาคารสถานที่';
+
     setFormData({
       nameTh: '',
       nameEn: '',
-      position: 'เจ้าหน้าที่บริหารงานทั่วไป',
+      position: defaultPos,
       isHead: false,
       email: '',
       phone: '042-503-777',
