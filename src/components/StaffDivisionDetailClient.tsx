@@ -39,6 +39,16 @@ function getLoggedInUserInfo(): { email: string; user: string; name: string } | 
   return null;
 }
 
+function checkIsAdmin(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (localStorage.getItem('hr_admin_session') === 'true') return true;
+    const userStr = localStorage.getItem('hr_user_session');
+    if (userStr && userStr.includes('admin')) return true;
+  } catch {}
+  return false;
+}
+
 export default function StaffDivisionDetailClient({
   division: initialDivision,
 }: StaffDivisionDetailClientProps) {
@@ -48,8 +58,8 @@ export default function StaffDivisionDetailClient({
   const [selectedProfile, setSelectedProfile] = useState<Personnel | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  // Auth State
-  const [isAdmin, setIsAdmin] = useState(false);
+  // Auth State (instant synchronous detection)
+  const [isAdmin, setIsAdmin] = useState<boolean>(() => checkIsAdmin());
   const [userEmail, setUserEmail] = useState('');
   const [currentUser, setCurrentUser] = useState<{ email?: string; user?: string; name?: string } | null>(() => {
     return getLoggedInUserInfo();
@@ -514,7 +524,7 @@ export default function StaffDivisionDetailClient({
 
           <div className="flex items-center gap-2.5">
             {/* Admin Controls */}
-            {isAdmin && (
+            {(isAdmin || checkIsAdmin()) && (
               <>
                 <button
                   onClick={handleClearDuplicates}
@@ -727,8 +737,8 @@ export default function StaffDivisionDetailClient({
         deptSlug={division.slug}
         onClose={() => setSelectedProfile(null)}
         onOpenCalendar={(name) => setCalendarModalName(name)}
-        onEdit={(isAdmin || isCurrentUserPerson(selectedProfile)) ? (p) => openEditStaff(p) : undefined}
-        onDelete={isAdmin ? (p) => handleDeleteStaff(p) : undefined}
+        onEdit={(isAdmin || checkIsAdmin() || isCurrentUserPerson(selectedProfile)) ? (p) => openEditStaff(p) : undefined}
+        onDelete={(isAdmin || checkIsAdmin()) ? (p) => handleDeleteStaff(p) : undefined}
       />
 
       {/* Calendar Modal */}
