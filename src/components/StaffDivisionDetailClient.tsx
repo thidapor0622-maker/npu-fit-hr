@@ -78,7 +78,8 @@ export default function StaffDivisionDetailClient({
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const admin = localStorage.getItem('hr_admin_session') === 'true';
-      setIsAdmin(admin);
+      if (admin) setIsAdmin(true);
+
       const userStr = localStorage.getItem('hr_user_session');
       if (userStr) {
         try {
@@ -99,6 +100,23 @@ export default function StaffDivisionDetailClient({
           setUserEmail((u.email || '').toLowerCase().trim());
         }
       }
+
+      // Check /api/auth as well to ensure admin status is always recognized
+      fetch('/api/auth')
+        .then((r) => r.json())
+        .then((d) => {
+          if (d?.authenticated) {
+            if (d.role === 'admin') {
+              setIsAdmin(true);
+              localStorage.setItem('hr_admin_session', 'true');
+            }
+            if (d.email || d.user || d.name) {
+              setCurrentUser(d);
+              setUserEmail((d.email || '').toLowerCase().trim());
+            }
+          }
+        })
+        .catch(() => {});
     }
   }, []);
 
@@ -115,7 +133,7 @@ export default function StaffDivisionDetailClient({
     }
   }, [currentUser]);
 
-  // Automatically purge any corrupted Boonlert record from localStorage for dept-admin
+  // Automatically purge any corrupted Boonlert record or corrupted images from localStorage for staff
   useEffect(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -127,14 +145,20 @@ export default function StaffDivisionDetailClient({
             const v = parsed[k];
             const name = String(v?.nameTh || v?.name || '');
             const email = String(v?.email || '').toLowerCase();
+            const img = String(v?.imageUrl || v?.img || '');
             const dept = String(v?.departmentSlug || v?.divisionSlug || v?.department || '').toLowerCase();
+            
+            // Delete Boonlert from staff
             if ((name.includes('บุญเลิศ') || email.includes('boonlert')) && (dept.includes('admin') || dept.includes('บริหาร') || dept.includes('dept-'))) {
               delete parsed[k];
               changed = true;
             }
-            if ((k.includes('weeratham') || k.includes('วีรธรรม')) && name.includes('บุญเลิศ')) {
-              delete parsed[k];
-              changed = true;
+            // Fix Weeratham having wrong image or name
+            if (k.includes('weeratham') || k.includes('วีรธรรม') || name.includes('วีรธรรม')) {
+              if (name.includes('บุญเลิศ') || email.includes('boonlert') || img.includes('คณบดี')) {
+                delete parsed[k];
+                changed = true;
+              }
             }
           });
           if (changed) {
@@ -149,13 +173,10 @@ export default function StaffDivisionDetailClient({
   const division =
     liveDivisions.find((d) => d.slug === initialDivision.slug) || initialDivision;
 
-  // Guard staff divisions to guarantee Head is NEVER Dr. Boonlert
+  // Guard staff divisions to guarantee Head is NEVER Dr. Boonlert and Head of dept-admin is Asst. Prof. Weeratham
   let currentHead = division.head;
-  if (!currentHead || currentHead.name.includes('บุญเลิศ') || currentHead.email?.toLowerCase().includes('boonlert')) {
-    const defaultDiv = STAFF_DIVISIONS_DATA.find((d) => d.slug === division.slug);
-    if (defaultDiv && defaultDiv.head) {
-      currentHead = { ...defaultDiv.head };
-    } else if (division.slug === 'dept-admin') {
+  if (division.slug === 'dept-admin') {
+    if (!currentHead || currentHead.name.includes('บุญเลิศ') || currentHead.email?.toLowerCase().includes('boonlert') || currentHead.img?.includes('คณบดี')) {
       currentHead = {
         name: 'ผศ.วีรธรรม ไชยยงค์',
         nameEn: 'Asst. Prof. Weeratham Chaiyong',
@@ -167,6 +188,18 @@ export default function StaffDivisionDetailClient({
         calendarName: 'ผศ.วีรธรรม ไชยยงค์',
         isHead: true,
       } as any;
+    } else if (currentHead.name.includes('วีรธรรม') && (currentHead.img?.includes('คณบดี') || !currentHead.img)) {
+      currentHead = {
+        ...currentHead,
+        img: '/img/รอง1.png',
+        position: 'รองคณบดีฝ่ายบริหาร',
+        email: 'weeratham@npu.ac.th',
+      };
+    }
+  } else if (!currentHead || currentHead.name.includes('บุญเลิศ') || currentHead.email?.toLowerCase().includes('boonlert')) {
+    const defaultDiv = STAFF_DIVISIONS_DATA.find((d) => d.slug === division.slug);
+    if (defaultDiv && defaultDiv.head) {
+      currentHead = { ...defaultDiv.head };
     }
   }
 
