@@ -78,6 +78,15 @@ function getLocalOverrides(): Record<string, any> {
         return;
       }
 
+      // Purge any override where Boonlert is assigned to dept-admin or staff divisions
+      const deptSlug = String(val.departmentSlug || val.divisionSlug || val.location || val.department || '').toLowerCase();
+      if ((nameTh.includes('บุญเลิศ') || valEmail === 'boonlert@npu.ac.th' || keyStr === 'boonlert') && (deptSlug.includes('dept-') || deptSlug.includes('admin') || deptSlug.includes('บริหาร'))) {
+        return;
+      }
+      if ((keyStr.includes('weeratham') || keyStr.includes('วีรธรรม')) && nameTh.includes('บุญเลิศ')) {
+        return;
+      }
+
       // Automatically clean trailing 'vvv' from Weeratham if present
       if (nameTh.includes('วีรธรรม')) {
         val.nameTh = nameTh.replace(/v+$/i, '').trim();
@@ -356,12 +365,24 @@ export function applyOverridesToPersonnel(list: Personnel[], overrides: Record<s
   }
 
   // Final Pass: Deduplicate entire result list by identity to guarantee 0% duplicates
-  const finalUnique: Personnel[] = [];
+  let finalUnique: Personnel[] = [];
   for (const person of result) {
     const isDup = finalUnique.some((u) => isSamePersonnel(u, person));
     if (!isDup) {
       finalUnique.push(person);
     }
+  }
+
+  // For dept-admin or any staff division: NEVER allow Dr. Boonlert
+  if (deptOrDivSlug && (deptOrDivSlug.startsWith('dept-') || deptOrDivSlug.includes('admin') || deptOrDivSlug.includes('บริหาร'))) {
+    finalUnique = finalUnique.filter((p) => {
+      const pName = (p.name || (p as any).nameTh || '').trim();
+      const pEmail = (p.email || '').toLowerCase().trim();
+      if (pName.includes('บุญเลิศ') || pEmail === 'boonlert@npu.ac.th') {
+        return false;
+      }
+      return true;
+    });
   }
 
   return finalUnique;
@@ -618,17 +639,19 @@ export function usePersonnelData() {
               let rawPos = String(r.position || '').trim();
               let rawImg = String(r.img || r.imageUrl || '').trim();
 
+              // CRITICAL: Dr. Boonlert is the Dean (Executives), NOT staff of dept-admin!
+              if (rawName.includes('บุญเลิศ') && !rawName.includes('วีรธรรม')) {
+                continue;
+              }
+              if (rawEmail.toLowerCase() === 'boonlert@npu.ac.th' && !rawName.includes('วีรธรรม')) {
+                continue;
+              }
+
               if (rawName.includes('วีรธรรม')) {
                 rawName = rawName.replace(/v+$/i, '').trim();
-                if (rawEmail.toLowerCase().includes('boonlert')) {
-                  rawEmail = 'weeratham@npu.ac.th';
-                }
-                if (!rawImg || rawImg.includes('คณบดี') || rawImg.includes('placeholder')) {
-                  rawImg = '/img/รอง1.png';
-                }
-                if (!rawPos || rawPos.includes('คณะเทคโนโลยีอุตสาหกรรม')) {
-                  rawPos = 'รองคณบดีฝ่ายบริหาร';
-                }
+                rawEmail = 'weeratham@npu.ac.th';
+                rawImg = '/img/รอง1.png';
+                rawPos = 'รองคณบดีฝ่ายบริหาร';
               }
 
               if (rawImg && !rawImg.startsWith('/') && !rawImg.startsWith('http')) {
@@ -672,6 +695,35 @@ export function usePersonnelData() {
               });
               const rawCards = mergedCards.length > 0 ? mergedCards : baseCards;
               const allCards = applyOverridesToPersonnel(rawCards, ov, slug);
+
+              if (slug === 'dept-admin') {
+                const filteredAll = allCards.filter(p => !p.name.includes('บุญเลิศ') && p.email?.toLowerCase() !== 'boonlert@npu.ac.th');
+                let headPerson = filteredAll.find(p => p.name.includes('วีรธรรม')) || baseDiv.head;
+                if (headPerson) {
+                  headPerson = {
+                    ...headPerson,
+                    name: 'ผศ.วีรธรรม ไชยยงค์',
+                    position: 'รองคณบดีฝ่ายบริหาร',
+                    img: '/img/รอง1.png',
+                    email: 'weeratham@npu.ac.th',
+                    isHead: true,
+                  };
+                }
+                const memberList = filteredAll.filter(p => !p.name.includes('วีรธรรม') && !p.name.includes('บุญเลิศ'));
+                return {
+                  ...baseDiv,
+                  ...(sheetDiv ? {
+                    title: String(sheetDiv.title || baseDiv.title),
+                    description: String(sheetDiv.description || baseDiv.description),
+                    icon: String(sheetDiv.icon || baseDiv.icon),
+                    badge: String(sheetDiv.badge || baseDiv.badge),
+                  } : {}),
+                  head: headPerson,
+                  members: memberList,
+                  allCards: headPerson ? [headPerson, ...memberList] : memberList,
+                };
+              }
+
               const { head, members } = splitHeadAndMembers(allCards);
               return {
                 ...baseDiv,

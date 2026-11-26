@@ -115,8 +115,57 @@ export default function StaffDivisionDetailClient({
     }
   }, [currentUser]);
 
+  // Automatically purge any corrupted Boonlert record from localStorage for dept-admin
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('hr_personnel_overrides');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          let changed = false;
+          Object.keys(parsed).forEach((k) => {
+            const v = parsed[k];
+            const name = String(v?.nameTh || v?.name || '');
+            const email = String(v?.email || '').toLowerCase();
+            const dept = String(v?.departmentSlug || v?.divisionSlug || v?.department || '').toLowerCase();
+            if ((name.includes('บุญเลิศ') || email.includes('boonlert')) && (dept.includes('admin') || dept.includes('บริหาร') || dept.includes('dept-'))) {
+              delete parsed[k];
+              changed = true;
+            }
+            if ((k.includes('weeratham') || k.includes('วีรธรรม')) && name.includes('บุญเลิศ')) {
+              delete parsed[k];
+              changed = true;
+            }
+          });
+          if (changed) {
+            localStorage.setItem('hr_personnel_overrides', JSON.stringify(parsed));
+            window.dispatchEvent(new Event('hr_personnel_updated'));
+          }
+        }
+      } catch {}
+    }
+  }, []);
+
   const division =
     liveDivisions.find((d) => d.slug === initialDivision.slug) || initialDivision;
+
+  // Guard dept-admin to guarantee Head is NEVER Dr. Boonlert
+  let currentHead = division.head;
+  if (division.slug === 'dept-admin') {
+    if (!currentHead || currentHead.name.includes('บุญเลิศ') || currentHead.email?.toLowerCase().includes('boonlert')) {
+      currentHead = {
+        name: 'ผศ.วีรธรรม ไชยยงค์',
+        nameEn: 'Asst. Prof. Weeratham Chaiyong',
+        position: 'รองคณบดีฝ่ายบริหาร',
+        img: '/img/รอง1.png',
+        email: 'weeratham@npu.ac.th',
+        phone: '042-XXX-XXXX ต่อ 101',
+        location: 'สำนักงานคณบดี',
+        calendarName: 'ผศ.วีรธรรม ไชยยงค์',
+        isHead: true,
+      } as any;
+    }
+  }
 
   const isCurrentUserPerson = (p: Personnel | null): boolean => {
     if (!p) return false;
@@ -173,13 +222,17 @@ export default function StaffDivisionDetailClient({
     );
   };
 
-  const isHeadVisible = division.head ? isPersonMatch(division.head) : false;
+  const isHeadVisible = currentHead ? isPersonMatch(currentHead) : false;
 
   // Filter out head from members (using both reference and identity) to ensure head NEVER appears in members
   const safeMembers = (division.members || []).filter((p) => {
-    if (!division.head) return true;
-    if (p === division.head) return false;
-    if (isSamePersonnel(p, division.head)) return false;
+    if (division.slug === 'dept-admin') {
+      if (p.name.includes('บุญเลิศ') || p.email?.toLowerCase() === 'boonlert@npu.ac.th') return false;
+      if (p.name.includes('วีรธรรม') || p.email?.toLowerCase() === 'weeratham@npu.ac.th') return false;
+    }
+    if (!currentHead) return true;
+    if (p === currentHead) return false;
+    if (isSamePersonnel(p, currentHead)) return false;
     return true;
   });
 
@@ -568,7 +621,7 @@ export default function StaffDivisionDetailClient({
         ) : (
           <>
             {/* Head of Division */}
-            {isHeadVisible && division.head && (
+            {isHeadVisible && currentHead && (
               <section className="flex flex-col items-center">
                 <div className="mb-4 text-center">
                   <span className="inline-flex items-center gap-2 bg-sky-800 text-white font-bold text-xs sm:text-sm px-6 py-2 rounded-full shadow-md">
@@ -578,11 +631,11 @@ export default function StaffDivisionDetailClient({
 
                 <div className="flex justify-center w-full">
                   <PersonnelCard
-                    person={division.head}
+                    person={currentHead}
                     deptTitle={division.title}
                     deptSlug={division.slug}
                     index={0}
-                    isCurrentUser={isCurrentUserPerson(division.head)}
+                    isCurrentUser={isCurrentUserPerson(currentHead)}
                     onOpenProfile={(p) => setSelectedProfile(p)}
                     onOpenCalendar={(name) => setCalendarModalName(name)}
                   />
@@ -590,7 +643,7 @@ export default function StaffDivisionDetailClient({
               </section>
             )}
 
-            {division.head &&
+            {currentHead &&
               uniqueMatchedMembers.length > 0 &&
               isHeadVisible &&
               isMembersVisible && <hr className="border-sky-200/60 max-w-5xl mx-auto" />}
