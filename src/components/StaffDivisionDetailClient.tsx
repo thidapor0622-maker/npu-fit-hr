@@ -681,7 +681,7 @@ export default function StaffDivisionDetailClient({
                   </span>
                 </div>
 
-                <div className="flex justify-center w-full">
+                <div className="flex flex-col items-center justify-center w-full">
                   <PersonnelCard
                     person={currentHead}
                     deptTitle={division.title}
@@ -691,6 +691,19 @@ export default function StaffDivisionDetailClient({
                     onOpenProfile={(p) => setSelectedProfile(p)}
                     onOpenCalendar={(name) => setCalendarModalName(name)}
                   />
+                  {(isAdmin || checkIsAdmin()) && (
+                    <div className="mt-2.5 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditStaff(currentHead)}
+                        className="bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs px-3.5 py-1.5 rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+                        title="แก้ไขข้อมูลหัวหน้าฝ่ายนี้"
+                      >
+                        <i className="fa-solid fa-pen-to-square text-xs" />
+                        <span>แก้ไขข้อมูลหัวหน้าฝ่าย</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </section>
             )}
@@ -711,16 +724,39 @@ export default function StaffDivisionDetailClient({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 items-stretch justify-items-center max-w-6xl mx-auto">
                   {uniqueMatchedMembers.map((person, idx) => (
-                    <PersonnelCard
-                      key={person.email || person.name || idx}
-                      person={person}
-                      deptTitle={division.title}
-                      deptSlug={division.slug}
-                      index={idx + 1}
-                      isCurrentUser={isCurrentUserPerson(person)}
-                      onOpenProfile={(p) => setSelectedProfile(p)}
-                      onOpenCalendar={(name) => setCalendarModalName(name)}
-                    />
+                    <div key={person.email || person.name || idx} className="flex flex-col items-center w-full max-w-[280px]">
+                      <PersonnelCard
+                        person={person}
+                        deptTitle={division.title}
+                        deptSlug={division.slug}
+                        index={idx + 1}
+                        isCurrentUser={isCurrentUserPerson(person)}
+                        onOpenProfile={(p) => setSelectedProfile(p)}
+                        onOpenCalendar={(name) => setCalendarModalName(name)}
+                      />
+                      {(isAdmin || checkIsAdmin()) && (
+                        <div className="mt-2.5 flex items-center gap-2 w-full justify-center">
+                          <button
+                            type="button"
+                            onClick={() => openEditStaff(person)}
+                            className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold text-xs px-3 py-1 rounded-xl shadow-sm transition flex items-center gap-1 cursor-pointer"
+                            title="แก้ไขข้อมูลบุคลากรท่านนี้"
+                          >
+                            <i className="fa-solid fa-pen-to-square text-xs text-amber-600" />
+                            <span>แก้ไข</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteStaff(person)}
+                            className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold text-xs px-3 py-1 rounded-xl shadow-sm transition flex items-center gap-1 cursor-pointer"
+                            title="ลบข้อมูลบุคลากรท่านนี้"
+                          >
+                            <i className="fa-solid fa-trash text-xs text-red-500" />
+                            <span>ลบ</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   ))}
                 </div>
               </section>
@@ -737,8 +773,8 @@ export default function StaffDivisionDetailClient({
         deptSlug={division.slug}
         onClose={() => setSelectedProfile(null)}
         onOpenCalendar={(name) => setCalendarModalName(name)}
-        onEdit={(isAdmin || checkIsAdmin() || isCurrentUserPerson(selectedProfile)) ? (p) => openEditStaff(p) : undefined}
-        onDelete={(isAdmin || checkIsAdmin()) ? (p) => handleDeleteStaff(p) : undefined}
+        onEdit={(p) => openEditStaff(p)}
+        onDelete={(p) => handleDeleteStaff(p)}
       />
 
       {/* Calendar Modal */}

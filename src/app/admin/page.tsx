@@ -688,16 +688,28 @@ export default function AdminPage() {
       'สาขาวิชาเทคโนโลยีธุรกิจดิจิทัล': 'digital-business',
       'สาขาวิชาการโรงแรม': 'hotel-management',
       'สาขาวิชาพื้นฐานประยุกต์': 'applied-fundamentals',
+      'ฝ่ายบริหารทั่วไป': 'dept-admin',
+      'ฝ่ายวิชาการและวิจัย': 'dept-academic',
+      'ฝ่ายแผนงานและประกันคุณภาพ': 'dept-finance',
+      'ฝ่ายอาคารสถานที่และบริการ': 'dept-facility',
+      'สายสนับสนุน': 'dept-admin',
     };
     const deptInput = String(formData.department || '').trim();
     const resolvedSlug = DEPT_SLUG_MAP[deptInput] || deptInput;
 
     const targetId = editEntry?.id || formData.email || `custom-${Date.now()}`;
     const isExecutive = editEntry?.role === 'executive' || formData.department === 'คณะผู้บริหาร' || (editEntry && editEntry.id in EXECUTIVES_DATA) || formData.position?.includes('คณบดี') || formData.email === 'boonlert@npu.ac.th' || formData.nameTh?.includes('บุญเลิศ');
+    const isStaff = !isExecutive && (
+      editEntry?.role === 'staff' ||
+      formData.department?.includes('dept-') ||
+      formData.department?.includes('สายสนับสนุน') ||
+      formData.department?.includes('ฝ่าย') ||
+      resolvedSlug.startsWith('dept-')
+    );
 
     const newEntry: PersonnelEntry = {
       id: targetId,
-      role: isExecutive ? 'executive' : (editEntry?.role || (formData.department?.includes('dept-') || formData.department?.includes('สายสนับสนุน') ? 'staff' : 'teacher')),
+      role: isExecutive ? 'executive' : (isStaff ? 'staff' : (editEntry?.role || 'teacher')),
       nameTh: formData.nameTh || '',
       nameEn: formData.nameEn || '',
       email: formData.email || '',
@@ -1455,6 +1467,10 @@ export default function AdminPage() {
                         <option value="สาขาวิชาการโรงแรม" />
                         <option value="สาขาวิชาพื้นฐานประยุกต์" />
                         <option value="คณะผู้บริหาร" />
+                        <option value="ฝ่ายบริหารทั่วไป" />
+                        <option value="ฝ่ายวิชาการและวิจัย" />
+                        <option value="ฝ่ายแผนงานและประกันคุณภาพ" />
+                        <option value="ฝ่ายอาคารสถานที่และบริการ" />
                         <option value="สายสนับสนุน" />
                       </datalist>
                     </div>
