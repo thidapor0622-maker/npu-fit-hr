@@ -42,6 +42,11 @@ export default function DepartmentDetailClient({
   department: initialDepartment,
 }: DepartmentDetailClientProps) {
   const { departments: liveDepartments, isLiveSheet } = usePersonnelData();
+
+  // If live data has this department, use it; otherwise fallback to initial (declared first to prevent TDZ)
+  const department =
+    liveDepartments.find((d) => d.slug === initialDepartment.slug) || initialDepartment;
+
   const [searchTerm, setSearchTerm] = useState('');
   const [calendarModalName, setCalendarModalName] = useState<string | null>(null);
   const [selectedProfile, setSelectedProfile] = useState<Personnel | null>(null);
@@ -112,11 +117,7 @@ export default function DepartmentDetailClient({
       }, 400);
       return () => clearTimeout(timer);
     }
-  }, [currentUser, department]);
-
-  // If live data has this department, use it; otherwise fallback to initial
-  const department =
-    liveDepartments.find((d) => d.slug === initialDepartment.slug) || initialDepartment;
+  }, [currentUser]);
 
   const term = searchTerm.trim().toLowerCase();
 

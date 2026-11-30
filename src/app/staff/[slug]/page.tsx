@@ -1,7 +1,8 @@
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { STAFF_DIVISIONS_DATA, getStaffDivisionBySlug } from '@/data/staff-divisions';
 import StaffDivisionDetailClient from '@/components/StaffDivisionDetailClient';
+import StaffRedirectClient from './StaffRedirectClient';
 
 interface PageProps {
   params: {
@@ -35,7 +36,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
 
 export default function Page({ params }: PageProps) {
   if (params.slug === 'staff') {
-    redirect('/staff');
+    return <StaffRedirectClient />;
   }
 
   const division = getStaffDivisionBySlug(params.slug);

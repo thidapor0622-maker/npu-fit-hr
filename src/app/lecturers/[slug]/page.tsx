@@ -1,7 +1,8 @@
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import { DEPARTMENTS_DATA, getDepartmentBySlug } from '@/data/departments';
 import DepartmentDetailClient from '@/components/DepartmentDetailClient';
+import LecturersRedirectClient from './LecturersRedirectClient';
 
 interface PageProps {
   params: {
@@ -35,7 +36,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
 
 export default function Page({ params }: PageProps) {
   if (params.slug === 'lecturers') {
-    redirect('/lecturers');
+    return <LecturersRedirectClient />;
   }
 
   const department = getDepartmentBySlug(params.slug);

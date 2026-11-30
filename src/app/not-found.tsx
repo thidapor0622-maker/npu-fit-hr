@@ -10,7 +10,12 @@ export default function NotFound() {
       try {
         const path = decodeURIComponent(window.location.pathname || '').toLowerCase();
         
-        // If user accessed /staff/staff or /staff/staff/ or double staff
+        // If already on the base /staff/ or /lecturers/ or home, DO NOT loop!
+        if (path === '' || path === '/' || path === '/staff' || path === '/staff/' || path === '/lecturers' || path === '/lecturers/') {
+          return;
+        }
+
+        // If user accessed /staff/staff or double staff
         if (path.includes('staff/staff') || path.endsWith('/staff') || path.endsWith('/staff/')) {
           window.location.replace(getAssetPath('/staff/'));
           return;
