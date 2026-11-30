@@ -459,12 +459,6 @@ export default function TeacherEditPage() {
       setSaving(false);
     }
   };
-    } catch (e: any) {
-      setMsg({ text: e.message || 'เกิดข้อผิดพลาด', ok: false });
-    } finally {
-      setSaving(false);
-    }
-  };
 
   if (loading) {
     return (
