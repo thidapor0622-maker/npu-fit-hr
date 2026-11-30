@@ -11,9 +11,12 @@ interface PageProps {
 }
 
 export function generateStaticParams() {
-  return DEPARTMENTS_DATA.map((dept) => ({
-    slug: dept.slug,
-  }));
+  return [
+    ...DEPARTMENTS_DATA.map((dept) => ({
+      slug: dept.slug,
+    })),
+    { slug: 'lecturers' },
+  ];
 }
 
 export function generateMetadata({ params }: PageProps): Metadata {
