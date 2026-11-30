@@ -74,6 +74,7 @@ export default function StaffDivisionDetailClient({
     nameEn: '',
     position: 'เจ้าหน้าที่บริหารงานทั่วไป',
     isHead: false,
+    divisionTitle: initialDivision.title || '',
     email: '',
     phone: '',
     location: '',
@@ -335,6 +336,7 @@ export default function StaffDivisionDetailClient({
       nameEn: '',
       position: defaultPos,
       isHead: false,
+      divisionTitle: division.title || '',
       email: '',
       phone: '042-503-777',
       location: division.title,
@@ -351,14 +353,16 @@ export default function StaffDivisionDetailClient({
   const openEditStaff = (p: Personnel) => {
     setEditingPerson(p);
     const isHead = (division.head && isSamePersonnel(division.head, p)) || (p as any).isHead === true;
+    const currentDivTitle = (p as any).division || (p as any).department || division.title || '';
     setFormData({
       nameTh: p.name || '',
       nameEn: (p as any).nameEn || p.calendarName || '',
       position: p.position || 'เจ้าหน้าที่บริหารงานทั่วไป',
       isHead: Boolean(isHead),
+      divisionTitle: currentDivTitle,
       email: p.email || '',
       phone: p.phone || '',
-      location: p.location || division.title,
+      location: p.location || currentDivTitle || division.title,
       imageUrl: p.img || '',
       calendarUrl: (p as any).calendarUrl || '',
       researchInterests: (p as any).researchInterests || getResearchInterests(p, division.slug) || '',
@@ -378,13 +382,14 @@ export default function StaffDivisionDetailClient({
     const emailTrimmed = formData.email.toLowerCase().trim();
     const nameTrimmed = formData.nameTh.trim();
     const key = emailTrimmed || (editingPerson ? ((editingPerson as any).id || (editingPerson.email ? editingPerson.email.toLowerCase().trim() : editingPerson.name.trim())) : (nameTrimmed || `staff-${Date.now()}`));
+    const selectedDivisionTitle = formData.divisionTitle?.trim() || division.title;
 
     const payload = {
       id: key,
       divisionSlug: division.slug,
       departmentSlug: division.slug,
-      department: division.title,
-      division: division.title,
+      department: selectedDivisionTitle,
+      division: selectedDivisionTitle,
       nameTh: nameTrimmed,
       name: nameTrimmed,
       nameEn: formData.nameEn.trim(),
@@ -393,7 +398,7 @@ export default function StaffDivisionDetailClient({
       isHead: formData.isHead,
       email: formData.email.trim(),
       phone: formData.phone.trim(),
-      location: formData.location.trim(),
+      location: formData.location.trim() || selectedDivisionTitle,
       imageUrl: formData.imageUrl.trim() || '/img/avatar-placeholder.svg',
       img: formData.imageUrl.trim() || '/img/avatar-placeholder.svg',
       calendarUrl: formData.calendarUrl.trim(),
@@ -451,7 +456,9 @@ export default function StaffDivisionDetailClient({
             nameEn: formData.nameEn.trim(),
             divisionSlug: division.slug,
             departmentSlug: division.slug,
-            department: division.title,
+            department: selectedDivisionTitle,
+            division: selectedDivisionTitle,
+            isHead: payload.isHead,
             data: payload,
           }),
         });
@@ -847,20 +854,60 @@ export default function StaffDivisionDetailClient({
                         className="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white"
                       />
                     </div>
-                    <div className="md:col-span-2 bg-white rounded-xl p-2.5 border border-slate-200 flex items-center justify-between">
-                      <div>
-                        <span className="text-xs font-bold text-slate-800">ตั้งเป็นหัวหน้าฝ่ายงาน</span>
-                        <p className="text-[11px] text-slate-500">เลือกหากบุคลากรท่านนี้ดำรงตำแหน่งหัวหน้า{division.title}</p>
+                    {/* ตั้งเป็นหัวหน้าฝ่ายงาน + ช่องพิมพ์แก้ไขชื่อฝ่าย/ข้อความ พร้อมปุ่มเปิดปิดสีฟ้าคงเดิม */}
+                    <div className="md:col-span-2 bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-200 shadow-sm space-y-3">
+                      {/* ส่วนบน: ข้อความสถานะ + ปุ่มเปิดปิดสีฟ้าคงเดิม */}
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <span className="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                            <i className="fa-solid fa-crown text-amber-500" />
+                            ตั้งเป็นหัวหน้าฝ่ายงาน
+                          </span>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            {formData.isHead
+                              ? `สถานะปัจจุบัน: ดำรงตำแหน่งหัวหน้า${formData.divisionTitle || division.title}`
+                              : `เลือกหากบุคลากรท่านนี้ดำรงตำแหน่งหัวหน้า${formData.divisionTitle || division.title}`}
+                          </p>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer flex-shrink-0" title="คลิกเพื่อเปิด/ปิดสถานะหัวหน้าฝ่ายงาน">
+                          <input
+                            type="checkbox"
+                            checked={formData.isHead}
+                            onChange={(e) => setFormData({ ...formData, isHead: e.target.checked })}
+                            className="sr-only peer"
+                          />
+                          <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-600 shadow-inner"></div>
+                        </label>
                       </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={formData.isHead}
-                          onChange={(e) => setFormData({ ...formData, isHead: e.target.checked })}
-                          className="sr-only peer"
-                        />
-                        <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-600"></div>
-                      </label>
+
+                      {/* ส่วนล่าง: ช่องพิมพ์ชื่อฝ่าย หรือแก้ไขข้อความได้ตามที่ต้องการ */}
+                      <div className="pt-2.5 border-t border-slate-100 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <label className="block text-xs font-bold text-slate-700">
+                            ชื่อฝ่ายงาน / ข้อความระบุฝ่าย <span className="text-sky-600 font-normal text-[11px]">(พิมพ์แก้ไขข้อความได้)</span>
+                          </label>
+                          <span className="text-[10px] text-slate-400">
+                            (ค่าเริ่มต้น: {division.title})
+                          </span>
+                        </div>
+                        <div className="relative">
+                          <input
+                            type="text"
+                            value={formData.divisionTitle}
+                            onChange={(e) => setFormData({ ...formData, divisionTitle: e.target.value })}
+                            placeholder={`เช่น ${division.title}`}
+                            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-slate-50/60 font-medium text-slate-800"
+                          />
+                        </div>
+                        <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                          <i className="fa-solid fa-circle-check text-sky-500 text-[11px]" />
+                          <span>
+                            {formData.isHead
+                              ? `จะแสดงสถานะเป็น: หัวหน้า${formData.divisionTitle || division.title}`
+                              : `สังกัดฝ่ายงาน: ${formData.divisionTitle || division.title}`}
+                          </span>
+                        </p>
+                      </div>
                     </div>
                   </div>
                 </div>

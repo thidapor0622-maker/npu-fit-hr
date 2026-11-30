@@ -298,6 +298,8 @@ export function applyOverridesToPersonnel(list: Personnel[], overrides: Record<s
         researchInterests: ov.researchInterests || p.researchInterests || '',
         isHead: ov.isHead !== undefined ? Boolean(ov.isHead) : (p as any).isHead,
         departmentSlug: ov.departmentSlug || (p as any).departmentSlug,
+        department: ov.department || ov.division || (p as any).department,
+        division: ov.division || ov.department || (p as any).division,
       });
     } else {
       result.push(p);
