@@ -128,6 +128,20 @@ export default function StaffDivisionDetailClient({
           }
         })
         .catch(() => {});
+      // Listen for open edit/delete from ProfileModal or external triggers
+      const handleCustomEdit = (e: any) => {
+        if (e.detail) openEditStaff(e.detail);
+      };
+      const handleCustomDelete = (e: any) => {
+        if (e.detail) handleDeleteStaff(e.detail);
+      };
+      window.addEventListener('hr:open-edit-staff', handleCustomEdit);
+      window.addEventListener('hr:open-delete-staff', handleCustomDelete);
+
+      return () => {
+        window.removeEventListener('hr:open-edit-staff', handleCustomEdit);
+        window.removeEventListener('hr:open-delete-staff', handleCustomDelete);
+      };
     }
   }, []);
 
@@ -178,6 +192,20 @@ export default function StaffDivisionDetailClient({
           }
         }
       } catch {}
+      // Listen for open edit/delete from ProfileModal or external triggers
+      const handleCustomEdit = (e: any) => {
+        if (e.detail) openEditStaff(e.detail);
+      };
+      const handleCustomDelete = (e: any) => {
+        if (e.detail) handleDeleteStaff(e.detail);
+      };
+      window.addEventListener('hr:open-edit-staff', handleCustomEdit);
+      window.addEventListener('hr:open-delete-staff', handleCustomDelete);
+
+      return () => {
+        window.removeEventListener('hr:open-edit-staff', handleCustomEdit);
+        window.removeEventListener('hr:open-delete-staff', handleCustomDelete);
+      };
     }
   }, []);
 

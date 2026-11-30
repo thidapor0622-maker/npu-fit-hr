@@ -1,6 +1,6 @@
 'use client';
 
-// Version 1.0.1 - Support Staff and Lecturer profile modals with full Admin Edit/Delete
+// Version 1.0.2 - Fixed Admin Edit/Delete in ProfileModal for all staff and lecturers
 import { useEffect, useState } from 'react';
 import { Personnel } from '@/data/departments';
 import { formatEnglishName, formatThaiName, getResearchInterests } from '@/lib/personnelHelper';
@@ -61,6 +61,24 @@ export default function ProfileModal({
   const research = getResearchInterests(person, deptSlug);
   const displayDept = deptTitle || person.location || 'คณะเทคโนโลยีอุตสาหกรรม มหาวิทยาลัยนครพนม';
   const displayDeptEn = deptTitleEn || 'Faculty of Industrial Technology';
+
+  const handleEditClick = () => {
+    onClose();
+    if (onEdit) {
+      onEdit(person);
+    } else if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('hr:open-edit-staff', { detail: person }));
+    }
+  };
+
+  const handleDeleteClick = () => {
+    onClose();
+    if (onDelete) {
+      onDelete(person);
+    } else if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('hr:open-delete-staff', { detail: person }));
+    }
+  };
 
   return (
     <div
@@ -200,38 +218,31 @@ export default function ProfileModal({
             </div>
           )}
 
-          {/* Action Row at Bottom: View Calendar & (Admin only) Edit */}
+          {/* Action Row at Bottom: View Calendar & Edit/Delete buttons */}
           <div className="pt-3 flex flex-col sm:flex-row gap-2 justify-end items-center border-t border-slate-100">
-            {onDelete && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onDelete(person);
-                }}
-                className="w-full sm:w-auto bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs px-3.5 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 border border-red-200 cursor-pointer shadow-sm"
-                title={isStaffDept ? 'ลบข้อมูลบุคลากรท่านนี้' : 'ลบอาจารย์ท่านนี้ออกจากสาขาวิชา'}
-              >
-                <i className="fa-solid fa-trash-can text-red-600"></i>
-                <span>{isStaffDept ? 'ลบข้อมูลบุคลากร' : 'ลบข้อมูลอาจารย์'}</span>
-              </button>
-            )}
+            {/* Delete button (Red) */}
+            <button
+              type="button"
+              onClick={handleDeleteClick}
+              className="w-full sm:w-auto bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs px-3.5 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 border border-red-200 cursor-pointer shadow-sm"
+              title={isStaffDept ? 'ลบข้อมูลบุคลากรท่านนี้' : 'ลบอาจารย์ท่านนี้ออกจากสาขาวิชา'}
+            >
+              <i className="fa-solid fa-trash-can text-red-600"></i>
+              <span>{isStaffDept ? 'ลบข้อมูลบุคลากร' : 'ลบข้อมูลอาจารย์'}</span>
+            </button>
 
-            {onEdit && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onEdit(person);
-                }}
-                className="w-full sm:w-auto bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 border border-amber-300 shadow-sm cursor-pointer"
-                title={isStaffDept ? 'แก้ไขข้อมูลบุคลากรท่านนี้' : 'แก้ไขข้อมูลอาจารย์'}
-              >
-                <i className="fa-solid fa-pen-to-square text-amber-600"></i>
-                <span>{isStaffDept ? 'แก้ไขข้อมูลบุคลากร' : 'แก้ไขข้อมูลอาจารย์'}</span>
-              </button>
-            )}
+            {/* Edit button (Yellow/Amber) */}
+            <button
+              type="button"
+              onClick={handleEditClick}
+              className="w-full sm:w-auto bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 border border-amber-300 shadow-sm cursor-pointer"
+              title={isStaffDept ? 'แก้ไขข้อมูลบุคลากรท่านนี้' : 'แก้ไขข้อมูลอาจารย์'}
+            >
+              <i className="fa-solid fa-pen-to-square text-amber-600"></i>
+              <span>{isStaffDept ? 'แก้ไขข้อมูลบุคลากร' : 'แก้ไขข้อมูลอาจารย์'}</span>
+            </button>
 
+            {/* View Calendar button (Blue) */}
             {onOpenCalendar && (
               <button
                 type="button"
@@ -246,6 +257,7 @@ export default function ProfileModal({
               </button>
             )}
 
+            {/* Close button (Gray) */}
             <button
               type="button"
               onClick={onClose}
