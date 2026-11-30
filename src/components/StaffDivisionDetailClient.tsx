@@ -854,59 +854,35 @@ export default function StaffDivisionDetailClient({
                         className="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white"
                       />
                     </div>
-                    {/* ตั้งเป็นหัวหน้าฝ่ายงาน + ช่องพิมพ์แก้ไขชื่อฝ่าย/ข้อความ พร้อมปุ่มเปิดปิดสีฟ้าคงเดิม */}
-                    <div className="md:col-span-2 bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-200 shadow-sm space-y-3">
-                      {/* ส่วนบน: ข้อความสถานะ + ปุ่มเปิดปิดสีฟ้าคงเดิม */}
-                      <div className="flex items-center justify-between gap-3">
+                    {/* ตั้งเป็นหัวหน้าฝ่ายงาน + ช่องพิมพ์ชื่อฝ่าย (ปรับขนาดพอดี & เอาไอคอนมงกุฎออก) */}
+                    <div className="md:col-span-2 bg-white rounded-xl p-2.5 sm:p-3 border border-slate-200 space-y-2">
+                      <div className="flex items-center justify-between">
                         <div>
-                          <span className="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
-                            <i className="fa-solid fa-crown text-amber-500" />
-                            ตั้งเป็นหัวหน้าฝ่ายงาน
-                          </span>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
-                            {formData.isHead
-                              ? `สถานะปัจจุบัน: ดำรงตำแหน่งหัวหน้า${formData.divisionTitle || division.title}`
-                              : `เลือกหากบุคลากรท่านนี้ดำรงตำแหน่งหัวหน้า${formData.divisionTitle || division.title}`}
-                          </p>
+                          <span className="text-xs font-bold text-slate-800">ตั้งเป็นหัวหน้าฝ่ายงาน</span>
+                          <p className="text-[11px] text-slate-500">เลือกหากบุคลากรท่านนี้ดำรงตำแหน่งหัวหน้า{formData.divisionTitle || division.title}</p>
                         </div>
-                        <label className="relative inline-flex items-center cursor-pointer flex-shrink-0" title="คลิกเพื่อเปิด/ปิดสถานะหัวหน้าฝ่ายงาน">
+                        <label className="relative inline-flex items-center cursor-pointer flex-shrink-0" title="เปิด/ปิดสถานะหัวหน้าฝ่ายงาน">
                           <input
                             type="checkbox"
                             checked={formData.isHead}
                             onChange={(e) => setFormData({ ...formData, isHead: e.target.checked })}
                             className="sr-only peer"
                           />
-                          <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-600 shadow-inner"></div>
+                          <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-600"></div>
                         </label>
                       </div>
 
-                      {/* ส่วนล่าง: ช่องพิมพ์ชื่อฝ่าย หรือแก้ไขข้อความได้ตามที่ต้องการ */}
-                      <div className="pt-2.5 border-t border-slate-100 space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <label className="block text-xs font-bold text-slate-700">
-                            ชื่อฝ่ายงาน / ข้อความระบุฝ่าย <span className="text-sky-600 font-normal text-[11px]">(พิมพ์แก้ไขข้อความได้)</span>
-                          </label>
-                          <span className="text-[10px] text-slate-400">
-                            (ค่าเริ่มต้น: {division.title})
-                          </span>
-                        </div>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            value={formData.divisionTitle}
-                            onChange={(e) => setFormData({ ...formData, divisionTitle: e.target.value })}
-                            placeholder={`เช่น ${division.title}`}
-                            className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-slate-50/60 font-medium text-slate-800"
-                          />
-                        </div>
-                        <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                          <i className="fa-solid fa-circle-check text-sky-500 text-[11px]" />
-                          <span>
-                            {formData.isHead
-                              ? `จะแสดงสถานะเป็น: หัวหน้า${formData.divisionTitle || division.title}`
-                              : `สังกัดฝ่ายงาน: ${formData.divisionTitle || division.title}`}
-                          </span>
-                        </p>
+                      <div className="pt-2 border-t border-slate-100">
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                          ชื่อฝ่ายงาน / ข้อความระบุฝ่าย
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.divisionTitle}
+                          onChange={(e) => setFormData({ ...formData, divisionTitle: e.target.value })}
+                          placeholder={division.title}
+                          className="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-slate-50/50 text-slate-800"
+                        />
                       </div>
                     </div>
                   </div>
