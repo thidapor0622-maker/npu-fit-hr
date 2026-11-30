@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { STAFF_DIVISIONS_DATA, getStaffDivisionBySlug } from '@/data/staff-divisions';
 import StaffDivisionDetailClient from '@/components/StaffDivisionDetailClient';
@@ -16,6 +16,11 @@ export function generateStaticParams() {
 }
 
 export function generateMetadata({ params }: PageProps): Metadata {
+  if (params.slug === 'staff') {
+    return {
+      title: 'บุคลากรสายสนับสนุน - คณะเทคโนโลยีอุตสาหกรรม มหาวิทยาลัยนครพนม',
+    };
+  }
   const division = getStaffDivisionBySlug(params.slug);
   if (!division) {
     return {
@@ -29,6 +34,10 @@ export function generateMetadata({ params }: PageProps): Metadata {
 }
 
 export default function Page({ params }: PageProps) {
+  if (params.slug === 'staff') {
+    redirect('/staff');
+  }
+
   const division = getStaffDivisionBySlug(params.slug);
   if (!division) {
     notFound();

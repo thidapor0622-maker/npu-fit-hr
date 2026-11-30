@@ -716,17 +716,6 @@ export default function StaffDivisionDetailClient({
                     onOpenProfile={(p) => setSelectedProfile(p)}
                     onOpenCalendar={(name) => setCalendarModalName(name)}
                   />
-                  <div className="mt-2.5 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openEditStaff(currentHead)}
-                      className="bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs px-4 py-2 rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer"
-                      title="แก้ไขข้อมูลหัวหน้าฝ่ายนี้"
-                    >
-                      <i className="fa-solid fa-pen-to-square text-xs" />
-                      <span>แก้ไขข้อมูลหัวหน้าฝ่าย</span>
-                    </button>
-                  </div>
                 </div>
               </section>
             )}
@@ -757,26 +746,6 @@ export default function StaffDivisionDetailClient({
                         onOpenProfile={(p) => setSelectedProfile(p)}
                         onOpenCalendar={(name) => setCalendarModalName(name)}
                       />
-                      <div className="mt-2.5 flex items-center gap-2 w-full justify-center">
-                        <button
-                          type="button"
-                          onClick={() => openEditStaff(person)}
-                          className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold text-xs px-3 py-1.5 rounded-xl shadow-sm transition flex items-center gap-1 cursor-pointer"
-                          title="แก้ไขข้อมูลบุคลากรท่านนี้"
-                        >
-                          <i className="fa-solid fa-pen-to-square text-xs text-amber-600" />
-                          <span>แก้ไข</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteStaff(person)}
-                          className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold text-xs px-3 py-1.5 rounded-xl shadow-sm transition flex items-center gap-1 cursor-pointer"
-                          title="ลบข้อมูลบุคลากรท่านนี้"
-                        >
-                          <i className="fa-solid fa-trash text-xs text-red-500" />
-                          <span>ลบ</span>
-                        </button>
-                      </div>
                     </div>
                   ))}
                 </div>

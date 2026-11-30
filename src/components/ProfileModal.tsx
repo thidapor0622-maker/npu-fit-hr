@@ -49,8 +49,9 @@ export default function ProfileModal({
 
   if (!isOpen || !person) return null;
 
-  // Robust check for staff department across slug, title, and position
+  // Robust check for staff department across pathname, slug, title, and position
   const isStaffDept = Boolean(
+    (typeof window !== 'undefined' && (window.location.pathname.includes('/staff') || window.location.pathname.includes('dept-'))) ||
     (deptSlug && (deptSlug.startsWith('dept-') || deptSlug.includes('admin') || deptSlug.includes('academic') || deptSlug.includes('finance') || deptSlug.includes('facility') || deptSlug.includes('staff'))) ||
     (deptTitle && (deptTitle.includes('ฝ่าย') || deptTitle.includes('สนับสนุน') || deptTitle.includes('บริหาร') || deptTitle.includes('วิชาการ') || deptTitle.includes('วิจัย') || deptTitle.includes('พัฒนา') || deptTitle.includes('สำนักงาน'))) ||
     (person?.position && (person.position.includes('เจ้าหน้าที่') || person.position.includes('บุคลากร') || person.position.includes('ฝ่าย') || person.position.includes('รองคณบดีฝ่ายบริหาร')))
