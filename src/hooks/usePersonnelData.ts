@@ -191,16 +191,21 @@ function applyOverridesToExecs(execMap: Record<string, ExecutiveDetail>, overrid
 }
 
 export function splitHeadAndMembers(allCards: Personnel[]): { head: Personnel | null; members: Personnel[] } {
-  if (allCards.length === 0) return { head: null, members: [] };
+  if (!allCards || !Array.isArray(allCards) || allCards.length === 0) return { head: null, members: [] };
+
+  const validCards = allCards.filter(Boolean);
+  if (validCards.length === 0) return { head: null, members: [] };
 
   // Find head: prefer explicit isHead === true, then title containing 'หัวหน้า' / 'ประธาน' / 'ผู้อำนวยการ'
   const head =
-    allCards.find((p: any) => p.isHead === true) ||
-    allCards.find((p: any) => p.isHead !== false && p.position && (p.position.includes('หัวหน้า') || p.position.includes('ประธาน') || p.position.includes('ผู้อำนวยการ'))) ||
-    allCards[0];
+    validCards.find((p: any) => p && p.isHead === true) ||
+    validCards.find((p: any) => p && p.isHead !== false && p.position && typeof p.position === 'string' && (p.position.includes('หัวหน้า') || p.position.includes('ประธาน') || p.position.includes('ผู้อำนวยการ'))) ||
+    validCards[0] ||
+    null;
 
   // Members must exclude the head by reference AND by identity (email/name)
-  const members = allCards.filter((p) => {
+  const members = validCards.filter((p) => {
+    if (!p) return false;
     if (!head) return true;
     if (p === head) return false;
     if (isSamePersonnel(p, head)) return false;
@@ -217,6 +222,7 @@ export function applyOverridesToPersonnel(list: Personnel[], overrides: Record<s
   // Helper to mark all aliases of an override record as consumed
   const markConsumed = (ov: any, matchedKey?: string) => {
     if (matchedKey) consumedKeys.add(matchedKey);
+    if (!overrides || typeof overrides !== 'object') return;
     Object.entries(overrides).forEach(([k, item]) => {
       if (item === ov || isSamePersonnel(item, ov) || isSamePersonnel({ name: k, email: k }, ov)) {
         consumedKeys.add(k);
@@ -225,15 +231,16 @@ export function applyOverridesToPersonnel(list: Personnel[], overrides: Record<s
   };
 
   // Phase 1: Apply overrides to existing personnel in list
-  list.forEach((p) => {
+  (list || []).forEach((p) => {
+    if (!p) return;
     // Find matching override: check direct key first, then identity matching
     let matchedKey =
-      (p.email && overrides[p.email.toLowerCase().trim()] ? p.email.toLowerCase().trim() : null) ||
-      (p.name && overrides[p.name.trim()] ? p.name.trim() : null);
+      (p.email && overrides && overrides[p.email.toLowerCase().trim()] ? p.email.toLowerCase().trim() : null) ||
+      (p.name && overrides && overrides[p.name.trim()] ? p.name.trim() : null);
 
-    let ov = matchedKey ? overrides[matchedKey] : null;
+    let ov = (matchedKey && overrides) ? overrides[matchedKey] : null;
 
-    if (!ov) {
+    if (!ov && overrides && typeof overrides === 'object') {
       const foundEntry = Object.entries(overrides).find(([k, item]) => {
         if (!item || item.deleted) return false;
         return isSamePersonnel(p, item) || isSamePersonnel(p, { name: k, email: k });
@@ -246,13 +253,14 @@ export function applyOverridesToPersonnel(list: Personnel[], overrides: Record<s
 
     if (ov) {
       // Guard against Weeratham and Boonlert cross-matching
-      if (p.name && p.name.includes('วีรธรรม')) {
+      const pName = p.name || '';
+      if (pName.includes('วีรธรรม')) {
         const ovStr = ((ov.nameTh || ov.name || '') + ' ' + (ov.email || '')).toLowerCase();
         if (ovStr.includes('บุญเลิศ') || ovStr.includes('boonlert')) {
           ov = null;
           matchedKey = null;
         }
-      } else if (p.name && p.name.includes('บุญเลิศ')) {
+      } else if (pName.includes('บุญเลิศ')) {
         const ovStr = ((ov.nameTh || ov.name || '') + ' ' + (ov.email || '')).toLowerCase();
         if (ovStr.includes('วีรธรรม') || ovStr.includes('weeratham')) {
           ov = null;
@@ -268,16 +276,16 @@ export function applyOverridesToPersonnel(list: Personnel[], overrides: Record<s
     if (ov && ov.deleted) return;
 
     if (ov) {
-      let finalName = ov.nameTh || ov.name || p.name;
-      let finalEmail = ov.email || p.email;
-      let finalPos = ov.position || p.position;
-      let finalImg = ov.imageUrl || ov.img || p.img;
+      let finalName = ov.nameTh || ov.name || p.name || '';
+      let finalEmail = ov.email || p.email || '';
+      let finalPos = ov.position || p.position || '';
+      let finalImg = ov.imageUrl || ov.img || p.img || '/img/avatar-placeholder.svg';
 
       if (finalName.includes('วีรธรรม') || (p.email && p.email.toLowerCase() === 'weeratham@npu.ac.th')) {
         finalName = finalName.replace(/v+$/i, '').trim();
         finalEmail = 'weeratham@npu.ac.th';
         finalImg = '/img/รอง1.png';
-        if (finalPos.includes('คณะเทคโนโลยีอุตสาหกรรม') && !finalPos.includes('ฝ่าย')) {
+        if (typeof finalPos === 'string' && finalPos.includes('คณะเทคโนโลยีอุตสาหกรรม') && !finalPos.includes('ฝ่าย')) {
           finalPos = 'รองคณบดีฝ่ายบริหาร';
         }
       }
@@ -285,11 +293,11 @@ export function applyOverridesToPersonnel(list: Personnel[], overrides: Record<s
       result.push({
         ...p,
         name: finalName,
-        nameEn: ov.nameEn || p.nameEn,
+        nameEn: ov.nameEn || p.nameEn || '',
         position: finalPos,
-        phone: ov.phone || p.phone,
+        phone: ov.phone || p.phone || '',
         email: finalEmail,
-        location: ov.location || p.location,
+        location: ov.location || p.location || '',
         img: finalImg,
         calendarName: ov.nameEn || p.calendarName || finalName,
         calendarUrl: ov.calendarUrl || (p as any).calendarUrl || '',
@@ -297,9 +305,9 @@ export function applyOverridesToPersonnel(list: Personnel[], overrides: Record<s
         skills: ov.skills || p.skills || [],
         researchInterests: ov.researchInterests || p.researchInterests || '',
         isHead: ov.isHead !== undefined ? Boolean(ov.isHead) : (p as any).isHead,
-        departmentSlug: ov.departmentSlug || (p as any).departmentSlug,
-        department: ov.department || ov.division || (p as any).department,
-        division: ov.division || ov.department || (p as any).division,
+        departmentSlug: ov.departmentSlug || (p as any).departmentSlug || deptOrDivSlug || '',
+        department: ov.department || ov.division || (p as any).department || '',
+        division: ov.division || ov.department || (p as any).division || '',
       });
     } else {
       result.push(p);

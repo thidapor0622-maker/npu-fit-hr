@@ -11,12 +11,13 @@ export default function LecturersPage() {
   const term = searchTerm.trim().toLowerCase();
 
   const filteredDepartments = useMemo(() => {
-    if (!term) return departments;
-    return departments.filter(
+    const list = Array.isArray(departments) ? departments : [];
+    if (!term) return list;
+    return list.filter(
       (dept) =>
-        dept.title.toLowerCase().includes(term) ||
-        dept.titleEn.toLowerCase().includes(term) ||
-        dept.searchKeywords.toLowerCase().includes(term)
+        (dept?.title || '').toLowerCase().includes(term) ||
+        (dept?.titleEn || '').toLowerCase().includes(term) ||
+        (dept?.searchKeywords || '').toLowerCase().includes(term)
     );
   }, [term, departments]);
 
@@ -133,7 +134,7 @@ export default function LecturersPage() {
                 </div>
 
                 <div className="relative z-10 pt-3 border-t border-slate-200 flex items-center justify-between text-sky-600 font-bold text-xs group-hover:text-sky-800">
-                  <span>เข้าสู่ทำเนียบอาจารย์ ({dept.allCards.length} ท่าน)</span>
+                  <span>เข้าสู่ทำเนียบอาจารย์ ({(dept?.allCards || []).length} ท่าน)</span>
                   <i className="fa-solid fa-arrow-right transform group-hover:translate-x-1 transition-transform"></i>
                 </div>
               </Link>
