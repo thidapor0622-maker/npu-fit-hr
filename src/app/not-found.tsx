@@ -9,7 +9,15 @@ export default function NotFound() {
     if (typeof window !== 'undefined') {
       try {
         const path = decodeURIComponent(window.location.pathname || '').toLowerCase();
-        if (path.includes('บริหาร') || path.includes('dept-admin') || path.includes('admin') || path.includes('สำนักงานคณบดี')) {
+        
+        // If user accessed /staff/staff or /staff/staff/ or double staff
+        if (path.includes('staff/staff') || path.endsWith('/staff') || path.endsWith('/staff/')) {
+          window.location.replace(getAssetPath('/staff/'));
+          return;
+        }
+
+        // Division specific fallbacks
+        if (path.includes('บริหาร') || path.includes('dept-admin') || path.includes('สำนักงานคณบดี')) {
           window.location.replace(getAssetPath('/staff/dept-admin/'));
           return;
         }
