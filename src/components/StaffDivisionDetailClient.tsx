@@ -86,6 +86,17 @@ export default function StaffDivisionDetailClient({
   });
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState({ text: '', ok: true });
+  const [previewZoomUrl, setPreviewZoomUrl] = useState<string | null>(null);
+
+  const getResolvedImageUrl = (url: string) => {
+    if (!url) return '/img/avatar-placeholder.svg';
+    const cleanUrl = url.trim();
+    if (cleanUrl.includes('drive.google.com')) {
+      const match = cleanUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || cleanUrl.match(/id=([a-zA-Z0-9_-]+)/);
+      return match && match[1] ? `https://lh3.googleusercontent.com/d/${match[1]}` : cleanUrl;
+    }
+    return cleanUrl;
+  };
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -940,28 +951,45 @@ export default function StaffDivisionDetailClient({
                       <label className="block text-xs font-bold text-slate-700 mb-1">
                         URL รูปภาพประจำตัว (ลิงก์ตรง / Google Drive / หรือ /img/...)
                       </label>
-                      <div className="flex gap-2 items-center">
+                      <div className="flex gap-3 items-center">
                         <input
                           type="text"
                           value={formData.imageUrl}
                           onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
                           placeholder="https://drive.google.com/... หรือ /img/นายสุวัฒน์ วงค์ตาผา.jpg"
-                          className="flex-grow border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white"
+                          className="flex-grow border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white"
                         />
                         {formData.imageUrl && (
-                          <div className="w-8 h-8 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewZoomUrl(getResolvedImageUrl(formData.imageUrl))}
+                            title="คลิกเพื่อดูรูปภาพขนาดใหญ่"
+                            className="relative group w-14 h-14 rounded-xl overflow-hidden border-2 border-slate-200 hover:border-sky-500 bg-slate-100 flex-shrink-0 cursor-pointer shadow-sm transition-all hover:scale-105"
+                          >
                             <img
-                              src={formData.imageUrl.includes('drive.google.com') ? `https://lh3.googleusercontent.com/d/${(formData.imageUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || formData.imageUrl.match(/id=([a-zA-Z0-9_-]+)/) || [])[1] || ''}` : formData.imageUrl}
+                              src={getResolvedImageUrl(formData.imageUrl)}
                               alt="preview"
                               className="w-full h-full object-cover"
                               onError={(e: any) => { (e.target as any).src = '/img/avatar-placeholder.svg'; }}
                             />
-                          </div>
+                            <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs">
+                              <i className="fa-solid fa-magnifying-glass-plus" />
+                            </div>
+                          </button>
                         )}
                       </div>
-                      <p className="text-[10px] text-slate-500 mt-1">
-                        * รองรับลิงก์แชร์จาก Google Drive (ตั้งเป็น Anyone with link can view) หรือรูปภาพจากอินเทอร์เน็ต
-                      </p>
+                      <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1">
+                        <span>* รองรับลิงก์แชร์จาก Google Drive หรือรูปภาพจากอินเทอร์เน็ต</span>
+                        {formData.imageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewZoomUrl(getResolvedImageUrl(formData.imageUrl))}
+                            className="text-sky-600 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+                          >
+                            <i className="fa-solid fa-expand text-[9px]" /> คลิกที่รูปเพื่อดูขนาดใหญ่
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -1082,6 +1110,51 @@ export default function StaffDivisionDetailClient({
                 </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Image Zoom Lightbox Modal ─── */}
+      {previewZoomUrl && (
+        <div
+          className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-fadeIn"
+          onClick={() => setPreviewZoomUrl(null)}
+        >
+          <div
+            className="relative bg-white rounded-3xl p-4 shadow-2xl max-w-sm sm:max-w-md w-full border border-slate-200 overflow-hidden flex flex-col items-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-full flex items-center justify-between pb-2.5 border-b border-slate-100">
+              <span className="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+                <i className="fa-solid fa-image text-sky-600" />
+                รูปภาพประจำตัว (ขนาดขยาย)
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreviewZoomUrl(null)}
+                className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-800 transition"
+                title="ปิด"
+              >
+                <i className="fa-solid fa-xmark text-xs" />
+              </button>
+            </div>
+            <div className="p-2 w-full flex items-center justify-center bg-slate-50/80 rounded-2xl mt-3 overflow-hidden max-h-[60vh] border border-slate-100">
+              <img
+                src={previewZoomUrl}
+                alt="Zoom Preview"
+                className="max-h-[55vh] w-auto max-w-full rounded-xl object-contain shadow-sm"
+                onError={(e: any) => { (e.target as any).src = '/img/avatar-placeholder.svg'; }}
+              />
+            </div>
+            <div className="pt-3 w-full flex justify-end">
+              <button
+                type="button"
+                onClick={() => setPreviewZoomUrl(null)}
+                className="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition cursor-pointer"
+              >
+                ปิด
+              </button>
+            </div>
           </div>
         </div>
       )}
