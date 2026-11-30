@@ -743,6 +743,37 @@ export function usePersonnelData() {
               setStaffDivisions(parsedDivs);
               setIsLiveSheet(true);
               setSource('google_sheets');
+
+              // Auto-retire localStorage overrides if Google Sheets now contains the updated data
+              if (typeof window !== 'undefined') {
+                try {
+                  const rawOv = JSON.parse(localStorage.getItem('hr_personnel_overrides') || '{}');
+                  let hasChanges = false;
+                  Object.keys(rawOv).forEach((k) => {
+                    const ovItem = rawOv[k];
+                    if (!ovItem || ovItem.deleted) return;
+                    const ovEmail = (ovItem.email || '').toLowerCase().trim();
+                    const ovName = (ovItem.nameTh || ovItem.name || '').trim();
+
+                    const allSheetRows = [...(staffRows || []), ...(lecRows || []), ...(execRows || [])];
+                    const inSheet = allSheetRows.find((sr: any) => {
+                      const srEmail = String(sr.email || '').toLowerCase().trim();
+                      const srName = String(sr.name || sr.nameTh || '').trim();
+                      return (ovEmail && srEmail === ovEmail) || (ovName && srName === ovName);
+                    });
+                    if (inSheet) {
+                      const sPos = String(inSheet.position || '').trim();
+                      if (!ovItem.position || sPos === ovItem.position) {
+                        delete rawOv[k];
+                        hasChanges = true;
+                      }
+                    }
+                  });
+                  if (hasChanges) {
+                    localStorage.setItem('hr_personnel_overrides', JSON.stringify(rawOv));
+                  }
+                } catch {}
+              }
             }
           }
         })

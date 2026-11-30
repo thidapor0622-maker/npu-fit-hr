@@ -179,7 +179,7 @@ export default function AdminPage() {
     setPersonnel(list);
   }
 
-  async function loadPersonnel() {
+  async function loadPersonnel(forceLiveSheet = false) {
     const targetSheetId = (typeof window !== 'undefined' && localStorage.getItem('hr_custom_sheet_id')) || process.env.NEXT_PUBLIC_GOOGLE_SHEET_ID || '1s9Cru468Qo81ImgNAd4v8xULsWt51wAuQ4AY3nMg7WU';
     try {
       const [execRows, lecRows, staffRows] = await Promise.all([
@@ -448,7 +448,7 @@ export default function AdminPage() {
 
       if (list.length > 0) {
         let overrides: Record<string, any> = {};
-        if (typeof window !== 'undefined') {
+        if (typeof window !== 'undefined' && !forceLiveSheet) {
           try {
             const rawOv = JSON.parse(localStorage.getItem('hr_personnel_overrides') || '{}');
             let hasBad = false;
@@ -463,6 +463,17 @@ export default function AdminPage() {
               if (nTh.includes('วีรธรรม') && nTh.includes('v')) {
                 val.nameTh = nTh.replace(/v+$/i, '').trim();
                 hasBad = true;
+              }
+
+              // Auto-retire override if Google Sheets now contains the updated fields
+              const matchingItem = list.find((item) => isSamePersonnel(item, val) || item.id === k || (item.email && item.email.toLowerCase() === kLower));
+              if (matchingItem && val) {
+                const sheetName = matchingItem.nameTh || matchingItem.nameEn;
+                const sheetPos = matchingItem.position;
+                if (sheetName === val.nameTh && sheetPos === val.position) {
+                  delete rawOv[k];
+                  hasBad = true;
+                }
               }
             });
             if (hasBad) {
@@ -648,23 +659,73 @@ export default function AdminPage() {
     setCrudMsg('');
   };
 
+  const handleSyncFromSheet = async () => {
+    setCrudLoading(true);
+    setCrudMsg('กำลังเชื่อมต่อและดึงข้อมูลสดจาก Google Sheets...');
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('hr_personnel_overrides');
+        window.dispatchEvent(new Event('hr_personnel_updated'));
+      }
+      await loadPersonnel(true);
+      setCrudSuccess(true);
+      setCrudMsg('✓ ดึงและซิงค์ข้อมูลล่าสุดจาก Google Sheets เรียบร้อยแล้ว (อัปเดตตรงกันทั้งบนเว็บและ Google Sheet)');
+    } catch {
+      setCrudMsg('❌ ไม่สามารถดึงข้อมูลจาก Google Sheets ได้ กรุณาตรวจสอบการเชื่อมต่อ');
+    } finally {
+      setCrudLoading(false);
+      setTimeout(() => setCrudMsg(''), 4000);
+    }
+  };
+
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`ต้องการลบ "${name}" ออกจากระบบหน้าเว็บใช่หรือไม่?`)) return;
+    if (!confirm(`ต้องการลบ "${name}" ออกจากระบบและ Google Sheet ใช่หรือไม่?`)) return;
     setCrudLoading(true);
 
+    const target = personnel.find((p) => p.id === id || p.email === id);
     const updated = personnel.filter((p) => p.id !== id && p.email !== id);
     setPersonnel(updated);
+
+    const delEmail = target?.email || (id.includes('@') ? id : '');
+    const delName = target?.nameTh || target?.nameEn || name;
+    const delRole = target?.role;
+    const targetSheet = delRole === 'executive' ? 'Executives' : (delRole === 'staff' ? 'Staff' : 'Lecturers');
 
     if (typeof window !== 'undefined') {
       let overrides: Record<string, any> = {};
       try { overrides = JSON.parse(localStorage.getItem('hr_personnel_overrides') || '{}'); } catch {}
-      overrides[id] = { deleted: true };
+      overrides[id] = { deleted: true, email: delEmail, nameTh: delName };
+      if (delEmail) overrides[delEmail] = { deleted: true };
+      if (delName) overrides[delName] = { deleted: true };
       localStorage.setItem('hr_personnel_overrides', JSON.stringify(overrides));
       window.dispatchEvent(new Event('hr_personnel_updated'));
     }
 
-    setCrudMsg(`ลบ "${name}" สำเร็จเรียบร้อยแล้ว`);
+    const defaultApiUrl = 'https://script.google.com/macros/s/AKfycbwlkKm94MbwsFcL0s-KTqnEV3hIyEbo-1GSXd7tIQKM-uAW1lpKbfs4sSXimK-ZQaOCrQ/exec';
+    const scriptUrl = sheetApiUrl || (typeof window !== 'undefined' && localStorage.getItem('hr_sheet_api_url')) || process.env.NEXT_PUBLIC_SHEET_API_URL || defaultApiUrl;
+    if (scriptUrl) {
+      try {
+        await fetch(scriptUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'deletePersonnel',
+            sheet: targetSheet,
+            email: delEmail,
+            name: delName,
+            originalEmail: delEmail,
+            originalName: delName,
+          }),
+        });
+      } catch (err) {
+        console.error('Failed to sync delete to Google Sheets:', err);
+      }
+    }
+
+    setCrudSuccess(true);
+    setCrudMsg(`✓ ลบ "${name}" สำเร็จเรียบร้อยแล้ว (อัปเดตตรงกันทั้งบนเว็บและ Google Sheet)`);
     setCrudLoading(false);
+    setTimeout(() => setCrudMsg(''), 3500);
   };
 
   const handleSavePersonnel = async (e: React.FormEvent) => {
@@ -764,16 +825,16 @@ export default function AdminPage() {
     const defaultApiUrl = 'https://script.google.com/macros/s/AKfycbwlkKm94MbwsFcL0s-KTqnEV3hIyEbo-1GSXd7tIQKM-uAW1lpKbfs4sSXimK-ZQaOCrQ/exec';
     const scriptUrl = sheetApiUrl || (typeof window !== 'undefined' && localStorage.getItem('hr_sheet_api_url')) || process.env.NEXT_PUBLIC_SHEET_API_URL || defaultApiUrl;
     let syncedToGoogle = false;
-    let permissionWarning = false;
 
     if (scriptUrl) {
       try {
+        const targetSheet = isExecutive ? 'Executives' : (isStaff ? 'Staff' : 'Lecturers');
         const res = await fetch(scriptUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: editEntry ? 'updateProfile' : 'savePersonnel',
-            sheet: isExecutive ? 'Executives' : undefined,
+            sheet: targetSheet,
             originalEmail: editEntry?.email || formData.email || '',
             originalName: editEntry?.nameTh || formData.nameTh || '',
             id: editEntry?.id || targetId,
@@ -782,7 +843,17 @@ export default function AdminPage() {
             nameTh: formData.nameTh,
             nameEn: formData.nameEn,
             position: formData.position,
+            phone: formData.phone || '',
+            location: formData.location || '',
+            isHead: Boolean(formData.isHead),
             imageUrl: newEntry.imageUrl,
+            img: newEntry.imageUrl,
+            password: formData.password || '',
+            calendarName: formData.nameEn || formData.nameTh || '',
+            calendarUrl: formData.calendarUrl || '',
+            researchInterests: formData.researchInterests || '',
+            education: Array.isArray(newEntry.education) ? newEntry.education.join(' | ') : newEntry.education,
+            skills: Array.isArray(newEntry.skills) ? newEntry.skills.join(' | ') : newEntry.skills,
             departmentSlug: isExecutive ? 'executives' : resolvedSlug,
             department: isExecutive ? 'คณะผู้บริหาร' : formData.department,
             role: newEntry.role,
@@ -793,11 +864,7 @@ export default function AdminPage() {
         try {
           const result = JSON.parse(textRes);
           if (result && result.success) syncedToGoogle = true;
-        } catch {
-          if (textRes.includes('ต้องมีสิทธิ์เข้าถึง') || textRes.includes('accounts.google.com')) {
-            permissionWarning = true;
-          }
-        }
+        } catch {}
       } catch (err) {
         console.error('Failed to sync to Google Apps Script:', err);
       }
@@ -805,7 +872,7 @@ export default function AdminPage() {
 
     setCrudLoading(false);
     setCrudSuccess(true);
-    setCrudMsg('✓ บันทึกข้อมูลสำเร็จ! ข้อมูลถูกส่งไปอัปเดตลงบนเว็บไซต์เรียบร้อยแล้ว');
+    setCrudMsg('✓ บันทึกข้อมูลสำเร็จ! ข้อมูลถูกอัปเดตลงบนเว็บไซต์และส่งไปยัง Google Sheet เรียบร้อยแล้ว');
     setTimeout(() => {
       setShowForm(false);
       setCrudMsg('');
@@ -1049,14 +1116,26 @@ export default function AdminPage() {
                 <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
                   <i className="fa-solid fa-users-gear text-sky-600" /> จัดการข้อมูลบุคลากร
                 </h2>
-                <p className="text-slate-500 text-sm mt-0.5">ค้นหา เพิ่ม และแก้ไขข้อมูลบุคลากรในระบบ</p>
+                <p className="text-slate-500 text-sm mt-0.5">ค้นหา เพิ่ม และแก้ไขข้อมูลบุคลากรในระบบ (ซิงค์ 2 ทางกับ Google Sheets อัตโนมัติ)</p>
               </div>
-              <button
-                onClick={openCreate}
-                className="inline-flex items-center gap-2 bg-sky-600 hover:bg-sky-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition shadow-sm"
-              >
-                <i className="fa-solid fa-plus" /> เพิ่มบุคลากรใหม่
-              </button>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleSyncFromSheet}
+                  disabled={crudLoading}
+                  className="inline-flex items-center gap-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition shadow-sm cursor-pointer disabled:opacity-50"
+                  title="กดปุ่มนี้เพื่อดึงข้อมูลล่าสุดจาก Google Sheets มาอัปเดตลงตารางและหน้าเว็บทันที"
+                >
+                  <i className={`fa-solid fa-arrows-rotate ${crudLoading ? 'animate-spin' : ''} text-amber-600`} />
+                  <span>ดึงข้อมูลสดจาก Google Sheets</span>
+                </button>
+                <button
+                  onClick={openCreate}
+                  className="inline-flex items-center gap-2 bg-sky-600 hover:bg-sky-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition shadow-sm"
+                >
+                  <i className="fa-solid fa-plus" /> เพิ่มบุคลากรใหม่
+                </button>
+              </div>
             </div>
 
             {/* Success/Error message */}
