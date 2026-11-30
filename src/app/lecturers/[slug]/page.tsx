@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { DEPARTMENTS_DATA, getDepartmentBySlug } from '@/data/departments';
 import DepartmentDetailClient from '@/components/DepartmentDetailClient';
@@ -16,6 +16,11 @@ export function generateStaticParams() {
 }
 
 export function generateMetadata({ params }: PageProps): Metadata {
+  if (params.slug === 'lecturers') {
+    return {
+      title: 'ทำเนียบคณะอาจารย์ประจำสาขาวิชา - คณะเทคโนโลยีอุตสาหกรรม มหาวิทยาลัยนครพนม',
+    };
+  }
   const department = getDepartmentBySlug(params.slug);
   if (!department) {
     return {
@@ -29,6 +34,10 @@ export function generateMetadata({ params }: PageProps): Metadata {
 }
 
 export default function Page({ params }: PageProps) {
+  if (params.slug === 'lecturers') {
+    redirect('/lecturers');
+  }
+
   const department = getDepartmentBySlug(params.slug);
   if (!department) {
     notFound();

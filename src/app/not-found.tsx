@@ -16,6 +16,30 @@ export default function NotFound() {
           return;
         }
 
+        // If user accessed /lecturers/lecturers or double lecturers
+        if (path.includes('lecturers/lecturers') || path.includes('lecturer/lecturer') || path.endsWith('/lecturers') || path.endsWith('/lecturers/')) {
+          window.location.replace(getAssetPath('/lecturers/'));
+          return;
+        }
+
+        // Department specific keyword fallbacks for lecturers
+        if (path.includes('ไฟฟ้า') || path.includes('electrical')) {
+          window.location.replace(getAssetPath('/lecturers/electrical-power/'));
+          return;
+        }
+        if (path.includes('อิเล็กทรอนิกส์') || path.includes('electronics') || path.includes('robotics')) {
+          window.location.replace(getAssetPath('/lecturers/electronics-robotics/'));
+          return;
+        }
+        if (path.includes('ยานยนต์') || path.includes('เครื่องกล') || path.includes('automotive')) {
+          window.location.replace(getAssetPath('/lecturers/automotive-ev/'));
+          return;
+        }
+        if (path.includes('อาจารย์') || path.includes('lecturer')) {
+          window.location.replace(getAssetPath('/lecturers/'));
+          return;
+        }
+
         // Division specific fallbacks
         if (path.includes('บริหาร') || path.includes('dept-admin') || path.includes('สำนักงานคณบดี')) {
           window.location.replace(getAssetPath('/staff/dept-admin/'));
