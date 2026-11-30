@@ -1,7 +1,7 @@
 'use client';
 
+// Version 1.0.1 - Support Staff and Lecturer profile modals with full Admin Edit/Delete
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Personnel } from '@/data/departments';
 import { formatEnglishName, formatThaiName, getResearchInterests } from '@/lib/personnelHelper';
 import { getAssetPath } from '@/lib/assetHelper';
@@ -49,7 +49,13 @@ export default function ProfileModal({
 
   if (!isOpen || !person) return null;
 
-  const isStaffDept = Boolean(deptSlug && (deptSlug.startsWith('dept-') || deptSlug.includes('admin') || deptSlug.includes('academic') || deptSlug.includes('finance') || deptSlug.includes('facility')));
+  // Robust check for staff department across slug, title, and position
+  const isStaffDept = Boolean(
+    (deptSlug && (deptSlug.startsWith('dept-') || deptSlug.includes('admin') || deptSlug.includes('academic') || deptSlug.includes('finance') || deptSlug.includes('facility') || deptSlug.includes('staff'))) ||
+    (deptTitle && (deptTitle.includes('ฝ่าย') || deptTitle.includes('สนับสนุน') || deptTitle.includes('บริหาร') || deptTitle.includes('วิชาการ') || deptTitle.includes('วิจัย') || deptTitle.includes('พัฒนา') || deptTitle.includes('สำนักงาน'))) ||
+    (person?.position && (person.position.includes('เจ้าหน้าที่') || person.position.includes('บุคลากร') || person.position.includes('ฝ่าย') || person.position.includes('รองคณบดีฝ่ายบริหาร')))
+  );
+
   const englishName = formatEnglishName(person);
   const thaiName = formatThaiName(person.name);
   const research = getResearchInterests(person, deptSlug);
@@ -203,7 +209,7 @@ export default function ProfileModal({
                   onClose();
                   onDelete(person);
                 }}
-                className="w-full sm:w-auto bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs px-3.5 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 border border-red-200"
+                className="w-full sm:w-auto bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs px-3.5 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 border border-red-200 cursor-pointer shadow-sm"
                 title={isStaffDept ? 'ลบข้อมูลบุคลากรท่านนี้' : 'ลบอาจารย์ท่านนี้ออกจากสาขาวิชา'}
               >
                 <i className="fa-solid fa-trash-can text-red-600"></i>
@@ -218,7 +224,8 @@ export default function ProfileModal({
                   onClose();
                   onEdit(person);
                 }}
-                className="w-full sm:w-auto bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 border border-amber-300 shadow-sm"
+                className="w-full sm:w-auto bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 border border-amber-300 shadow-sm cursor-pointer"
+                title={isStaffDept ? 'แก้ไขข้อมูลบุคลากรท่านนี้' : 'แก้ไขข้อมูลอาจารย์'}
               >
                 <i className="fa-solid fa-pen-to-square text-amber-600"></i>
                 <span>{isStaffDept ? 'แก้ไขข้อมูลบุคลากร' : 'แก้ไขข้อมูลอาจารย์'}</span>
@@ -232,7 +239,7 @@ export default function ProfileModal({
                   onClose();
                   onOpenCalendar(person.calendarName || person.name);
                 }}
-                className="w-full sm:w-auto bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
+                className="w-full sm:w-auto bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <i className="fa-regular fa-calendar-days text-sm"></i>
                 <span>ดูปฏิทินปฏิบัติราชการ</span>
@@ -242,7 +249,7 @@ export default function ProfileModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-full sm:w-auto bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs px-5 py-2.5 rounded-xl transition"
+              className="w-full sm:w-auto bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs px-5 py-2.5 rounded-xl transition cursor-pointer"
             >
               ปิด
             </button>

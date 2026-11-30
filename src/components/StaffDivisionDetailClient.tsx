@@ -1,5 +1,6 @@
 'use client';
 
+// Version 1.0.1 - Staff Division Detail with full Admin Edit capabilities
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { StaffDivision, STAFF_DIVISIONS_DATA } from '@/data/staff-divisions';

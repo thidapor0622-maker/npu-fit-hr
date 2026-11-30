@@ -762,5 +762,10 @@ export const STAFF_DIVISIONS_DATA: StaffDivision[] = [
 ];
 
 export function getStaffDivisionBySlug(slug: string): StaffDivision | undefined {
-  return STAFF_DIVISIONS_DATA.find((s) => s.slug === slug);
+  if (!slug) return undefined;
+  const decoded = decodeURIComponent(slug).trim().toLowerCase();
+  const normalized = decoded.replace(/[\s_]+/g, '-');
+  return STAFF_DIVISIONS_DATA.find(
+    (s) => s.slug.toLowerCase() === decoded || s.slug.toLowerCase() === normalized
+  );
 }
